@@ -1,8 +1,10 @@
-# Blacksite Portfolio FPS — Aditya Giri
+# Aditya Giri — Tech Portfolio
 
 **Live:** https://aditya-giri-4356.github.io/portfolio/
 
-An interactive 3D first-person shooter portfolio built with vanilla HTML, CSS, JavaScript, and a self-hosted vendored build of Three.js (`vendor/three.min.js`). Every reload or layout reroll generates a new randomized multi-room architectural building containing all seven of Aditya Giri's featured projects inside unlit rooms guarded by patrolling and ambushing hostiles.
+This repository is **my personal tech portfolio** — an interactive 3D first-person shooter portfolio built with vanilla HTML, CSS, JavaScript, and a self-hosted vendored build of Three.js (`vendor/three-esm/`). Every reload or layout reroll generates a new randomized multi-room architectural building containing all seven of my featured projects inside unlit rooms guarded by patrolling and ambushing hostiles.
+
+> **On a phone?** The 3D game isn't optimized for phones yet — a mobile build is planned for a future update. The portfolio itself works great on mobile, and the game is best played on a desktop with a keyboard and mouse.
 
 ## Run locally
 
