@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Aditya Giri — Blacksite Portfolio FPS</title>
+  <meta name="description" content="Explore a randomized architectural building in first person, fight patrolling guards in pitch-dark rooms, and breach terminals holding Aditya Giri’s software projects.">
+  <meta name="theme-color" content="#070a10">
+  <meta property="og:title" content="Aditya Giri — Blacksite Portfolio FPS">
+  <meta property="og:description" content="Randomized 3D FPS building featuring Aditya Giri’s engineering projects, dark-room ambushes, and tactical navigation.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/instrument-serif-400-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=24">
+</head>
+<body>
+  <a class="skip-link" href="#portfolioLanding">Skip to portfolio &amp; projects</a>
+
+  <!-- Inline icon sprite: zero extra network requests -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-nav" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2Z"/><path d="M12 6v14"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M7 16h10"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.5-2.3 1.2-3.2-.1-.3-.5-1.5.1-3 0 0 1-.3 3.3 1.2a11.3 11.3 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.5.2 2.7.1 3 .8.9 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .7Z"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="m16 9 5 6M21 9l-5 6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/></symbol>
+    <symbol id="i-flashlight" viewBox="0 0 24 24"><path d="M18 6 14 2H6L2 6v4l5 3v9h4v-9l5-3V6Z"/><path d="M2 8h16"/></symbol>
+    <symbol id="i-linkedin" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v5M8 8v.01M12 16v-5M16 16v-3a2 2 0 0 0-4 0"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  </svg>
+
+  <main class="viewport" id="game">
+    <canvas id="scene" aria-label="First-person 3D building view"></canvas>
+    <div class="damage-vignette" id="damageVignette" aria-hidden="true"></div>
+    <div class="flash-vignette" id="flashVignette" aria-hidden="true"></div>
+
+    <!-- Top Minimalist Cinema HUD (TLOU2-inspired) -->
+    <header class="hud">
+      <div class="hud__left">
+        <div class="obj-stack">
+          <div class="obj-stack__head">
+            <span class="obj-stack__title">OBJECTIVE</span>
+            <span class="obj-stack__sector" id="sectorLabel">Sector #0000</span>
+            <span class="grid-inline" id="gridPill" data-state="online" title="Facility power grid status">
+              <span class="grid-dot" aria-hidden="true"></span>
+              <span id="gridLabel">GRID ON</span>
+            </span>
+          </div>
+          <div class="obj-line waypoint" id="waypoint" aria-live="polite">
+            <div class="waypoint__compass" aria-hidden="true">
+              <svg class="waypoint__arrow" id="waypointArrow" viewBox="0 0 36 36">
+                <path class="waypoint__chevron" d="M18 3 L30 29 L18 22 L6 29 Z"/>
+              </svg>
+              <span class="waypoint__ring"></span>
+            </div>
+            <span class="obj-line__text">
+              <span id="waypointStatus">Breach project rooms</span> ·
+              <svg class="icon waypoint__icon" aria-hidden="true"><use id="waypointIcon" href="#i-nav"/></svg>
+              <strong id="waypointName">TermGPS</strong>
+              <span id="waypointDist">18m</span>
+            </span>
+            <button class="waypoint__cycle" id="cycleTargetBtn" type="button" title="Switch tracked project room (Q)">
+              <kbd>Q</kbd>
+            </button>
+          </div>
+          <div class="obj-line obj-line--sub">
+            <span>Rooms <strong id="roomCount">0/7</strong> <span class="pips" id="pips" aria-hidden="true"></span> · Hostiles <strong id="enemyCount">00</strong> · <span id="timerText">00:00</span> <span id="accText">100%</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud__right">
+        <button class="hud-btn hud-btn--brand" id="hudPortfolioBtn" type="button" aria-label="Return to portfolio overview" title="Back to portfolio overview">AG · Site</button>
+        <button class="hud-btn hud-btn--quality" id="qualityBtn" type="button" title="Graphics quality & battery mode">
+          <span class="quality-dot" aria-hidden="true"></span>
+          <span id="qualityLabel">Auto</span>
+        </button>
+        <button class="hud-btn" id="rerollBtn" type="button" title="Generate a new randomized building">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-shuffle"/></svg>
+          <span class="hud-btn__text">New layout</span>
+        </button>
+        <button class="hud-btn" id="openDirectoryBtn" type="button">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-folder"/></svg>
+          <span class="hud-btn__text">Projects</span>
+        </button>
+        <button class="hud-btn" id="openAboutBtn" type="button">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-user"/></svg>
+          <span class="hud-btn__text">Profile</span>
+        </button>
+        <button class="icon-btn" id="photoBtn" type="button" aria-label="Toggle Photo Mode" title="Toggle Photo Mode (P)">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-camera"/></svg>
+        </button>
+        <button class="icon-btn" id="soundBtn" type="button" aria-label="Mute sound" aria-pressed="true">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use id="soundIcon" href="#i-sound"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Photo Mode Toolbar (toggle with P) -->
+    <div class="photo-bar" id="photoBar" hidden>
+      <span class="photo-bar__tag">Photo Mode</span>
+      <label>FOV <input id="photoFov" type="range" min="40" max="95" value="65"></label>
+      <label>Exposure <input id="photoExp" type="range" min="0.7" max="1.8" step="0.05" value="1.15"></label>
+      <button class="hud-btn" id="photoHideHud" type="button">Hide HUD</button>
+      <button class="hud-btn" id="photoExit" type="button">Exit <kbd>P</kbd></button>
+    </div>
+
+    <!-- Live ?perf=1 Benchmark Telemetry Overlay -->
+    <div class="perf-overlay" id="perfOverlay" hidden aria-hidden="true"></div>
+
+    <!-- Center Crosshair + Hitmarker -->
+    <div class="reticle" id="reticle" aria-hidden="true">
+      <span class="reticle__dot"></span>
+      <span class="reticle__arm reticle__arm--t"></span>
+      <span class="reticle__arm reticle__arm--r"></span>
+      <span class="reticle__arm reticle__arm--b"></span>
+      <span class="reticle__arm reticle__arm--l"></span>
+      <svg class="reticle__hit" id="hitmarker" viewBox="0 0 32 32">
+        <path d="M6 6 L12 12 M26 6 L20 12 M6 26 L12 20 M26 26 L20 20"/>
+      </svg>
+    </div>
+
+    <!-- Contextual Prompt (TLOU2 crisp centered white text) -->
+    <div class="interact-prompt" id="interactPrompt" hidden>
+      <span>Press</span>
+      <kbd id="interactKey">E</kbd>
+      <span id="interactText">to inspect terminal</span>
+    </div>
+
+    <!-- Combat Feed Toast -->
+    <div class="feed" id="feed" aria-live="polite"></div>
+
+    <!-- Bottom Minimalist Cinema Bar -->
+    <div class="hud-bottom">
+      <div class="hud-bottom__left">
+        <div class="vitals vitals--hairline">
+          <div class="vitals__alert" id="alertBadge" data-state="clear">Area clear</div>
+          <div class="vitals__sub">
+            <span>HP <strong id="hpText">100</strong></span>
+            <span>· Armor <strong id="armorText">50</strong></span>
+            <span>· <span class="light-pill" id="lightPill" data-on="true"><svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-flashlight"/></svg><span>Light on</span> <kbd>F</kbd></span></span>
+          </div>
+          <div class="vitals__bars vitals__bars--sr" aria-hidden="true">
+            <div class="bar"><span class="bar__fill bar__fill--hp" id="hpBar"></span></div>
+            <div class="bar"><span class="bar__fill bar__fill--armor" id="armorBar"></span></div>
+          </div>
+        </div>
+
+        <div class="radar-wrap" aria-hidden="true">
+          <canvas id="minimap" width="144" height="144"></canvas>
+        </div>
+      </div>
+
+      <div class="weapon-hud weapon-hud--arc">
+        <div class="weapon-hud__content">
+          <div class="weapon-hud__top">
+            <span class="weapon-hud__name" id="weaponName">MK-18 Carbine</span>
+            <div class="weapon-slots" id="weaponSlots" role="group" aria-label="Weapons">
+              <button class="weapon-slot is-active" data-slot="0" type="button" title="MK-18 Carbine (1)"><kbd>1</kbd><span>MK-18</span></button>
+              <button class="weapon-slot" data-slot="1" type="button" title="P90-X PDW (2)"><kbd>2</kbd><span>P90</span></button>
+              <button class="weapon-slot" data-slot="2" type="button" title="M870 Breacher (3)"><kbd>3</kbd><span>M870</span></button>
+              <button class="weapon-slot" data-slot="3" type="button" title="TAC-50 Recon (4)"><kbd>4</kbd><span>TAC</span></button>
+            </div>
+          </div>
+
+          <div class="weapon-hud__row">
+            <svg class="weapon-sil" id="weaponSilhouette" viewBox="0 0 88 28" aria-hidden="true">
+              <path d="M4 11h16l4-3h24l4 2h28v4H54l-2 2H42l-4 9h-6l2-9H22l-5 8H9l3-9H4z"/>
+            </svg>
+            <div class="ammo-pips" id="ammoPips" aria-hidden="true"></div>
+            <div class="ammo-readout">
+              <strong id="ammoMag">24</strong>
+              <span class="ammo-sep">|</span>
+              <span id="ammoMax">24</span>
+              <span class="ammo-readout__reload" id="reloadTag" hidden>Reloading</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Circular Curved Health (Red/Coral) & Armor (White) Arcs -->
+        <svg class="arc-gauge" viewBox="0 0 116 116" aria-hidden="true">
+          <circle class="arc-gauge__track" cx="58" cy="58" r="46" stroke-dasharray="116 300" transform="rotate(-70 58 58)"/>
+          <circle class="arc-gauge__hp" id="hpArc" cx="58" cy="58" r="46" stroke-dasharray="116 300" stroke-dashoffset="0" transform="rotate(-70 58 58)"/>
+          <circle class="arc-gauge__track" cx="58" cy="58" r="46" stroke-dasharray="58 300" transform="rotate(64 58 58)"/>
+          <circle class="arc-gauge__armor" id="armorArc" cx="58" cy="58" r="46" stroke-dasharray="58 300" stroke-dashoffset="0" transform="rotate(64 58 58)"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Touch Controls (coarse pointer / mobile only) -->
+    <div class="touch-ui" id="touchUi" hidden>
+      <div class="touch-pad" id="movePad" aria-label="Movement joystick">
+        <div class="touch-pad__knob" id="moveKnob"></div>
+      </div>
+      <div class="touch-actions">
+        <button class="touch-btn" id="touchInteract" type="button" hidden>Open</button>
+        <button class="touch-btn" id="touchSwitch" type="button">Gun</button>
+        <button class="touch-btn" id="touchFlash" type="button">Light</button>
+        <button class="touch-btn" id="touchReload" type="button">Reload</button>
+        <button class="touch-btn touch-btn--fire" id="touchFire" type="button">Fire</button>
+      </div>
+    </div>
+
+    <!-- Mission Briefing / Pause Overlay -->
+    <section class="briefing is-hidden" id="briefing" aria-labelledby="briefingTitle">
+      <div class="briefing__card">
+        <div class="briefing__bar">
+          <div class="dossier__brand">
+            <span class="dossier__mark" aria-hidden="true">AG</span>
+            <span class="dossier__meta">Field briefing</span>
+          </div>
+          <span class="briefing__badge" id="briefingStatus">Mission paused</span>
+        </div>
+        <div class="briefing__body">
+          <h1 id="briefingTitle">Search the blacksite.<span class="briefing__title-serif">Breach every project room.</span></h1>
+          <p class="briefing__lead">
+            Seven software builds are locked inside unlit rooms across this randomized building, with the LinkedIn &amp; credentials archive on Floor 2 via the elevator.
+          </p>
+
+          <div class="briefing__grid">
+            <div class="keycap-list">
+              <div><kbd>W A S D</kbd><span>Move · <kbd>Shift</kbd> sprint · <kbd>C</kbd> crouch</span></div>
+              <div><kbd>Mouse</kbd><span>Aim · <kbd>Z / X</kbd> lean · <kbd>RMB</kbd> sights</span></div>
+              <div><kbd>F</kbd><span>Weapon light · <kbd>R</kbd> reload · <kbd>1–4</kbd> swap guns</span></div>
+              <div><kbd>Q</kbd><span>Cycle project arrow · <kbd>E</kbd> inspect / elevator</span></div>
+            </div>
+            <div class="briefing__meta">
+              <div><span>Floorplan</span><strong id="briefingSeed">#0000</strong></div>
+              <div><span>Rooms cleared</span><strong id="briefingProgress">0 / 7</strong></div>
+              <div><span>Hostiles active</span><strong id="briefingEnemies">0</strong></div>
+            </div>
+          </div>
+
+          <div class="briefing__actions">
+            <button class="btn btn--primary" id="enterBtn" type="button">Resume building</button>
+            <button class="btn btn--secondary" id="briefingPortfolioBtn" type="button">Portfolio overview</button>
+            <button class="btn btn--secondary" id="briefingRerollBtn" type="button">
+              <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-shuffle"/></svg>
+              Randomize rooms
+            </button>
+            <button class="btn btn--ghost" id="briefingDirBtn" type="button">Browse projects</button>
+            <button class="btn btn--ghost" id="openCreditsBtn" type="button">Credits</button>
+          </div>
+          <p class="briefing__note" id="briefingNote">Click “Resume building” to lock the cursor for first-person mouse look. Supports gamepad (aim assist) &amp; touch gyro option. Press Esc anytime to pause.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Downed / Respawn Overlay -->
+    <section class="status-overlay" id="downOverlay" hidden aria-labelledby="downTitle">
+      <div class="status-overlay__card">
+        <div class="briefing__bar">
+          <div class="dossier__brand">
+            <span class="dossier__mark" aria-hidden="true">AG</span>
+            <span class="dossier__meta">Field briefing</span>
+          </div>
+          <span class="briefing__badge briefing__badge--alert">Operator down</span>
+        </div>
+        <div class="briefing__body">
+          <h2 id="downTitle">Neutralized<span class="briefing__title-serif">in dark sector</span></h2>
+          <p>Guards caught you in crossfire. Respawn at the lit entry lobby with fresh armor, or generate a brand-new randomized floorplan.</p>
+          <div class="briefing__actions">
+            <button class="btn btn--primary" id="respawnBtn" type="button">Respawn in lobby</button>
+            <button class="btn btn--secondary" id="downRerollBtn" type="button">Randomize new building</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Letterbox Bars for Short In-Engine Cutscenes (<15s) -->
+    <div class="letterbox" id="letterbox" aria-hidden="true">
+      <div class="letterbox__bar letterbox__bar--top"></div>
+      <div class="letterbox__bar letterbox__bar--bot"></div>
+    </div>
+
+    <!-- Compact Skippable Story Subtitle / Radio Comms Bar -->
+    <div class="subtitle-bar" id="subtitleBar" hidden role="status" aria-live="polite">
+      <span class="subtitle-bar__speaker" id="subtitleSpeaker">HANDLER</span>
+      <span class="subtitle-bar__text" id="subtitleText"></span>
+      <button class="subtitle-bar__skip" id="subtitleSkipBtn" type="button" title="Silence radio (R)">Silence [R]</button>
+    </div>
+
+    <!-- Sector Cleared Banner / Top of the Class Ending & Rolling Credits -->
+    <div class="victory-toast" id="victoryBanner" hidden>
+      <div>
+        <strong>Top of the class — 7/7 breached.</strong>
+        <span id="victoryStats">Kestrel’s record just fell. All vaults unlocked.</span>
+      </div>
+      <div class="credits-roll" aria-label="End credits">
+        <div class="credits-roll__track">
+          <p><strong>Blacksite Portfolio FPS — Killhouse</strong></p>
+          <p>Created by Aditya Giri</p>
+          <p>3D models provided by Sketchfab (queue in ASSETS_NEEDED.md)</p>
+          <p>Low Poly SWAT Officer — Quaternius (CC0 1.0)</p>
+          <p>Arena Soldier, Desk, Computer, Barrier, Radar — Kenney (CC0 1.0)</p>
+          <p>Three.js (MIT) · Space Grotesk (OFL) · Web Audio &amp; CC0 field recordings</p>
+        </div>
+      </div>
+      <div class="victory-toast__actions">
+        <button class="btn btn--small btn--primary" id="victoryRerollBtn" type="button">Play again</button>
+        <button class="btn btn--small btn--ghost" id="victoryProfileBtn" type="button">Operator profile</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Portfolio Editorial Starter Experience & Scrollytelling Controls Briefing -->
+  <section class="portfolio-site" id="portfolioLanding" aria-label="Aditya Giri software engineering portfolio">
+    <div class="portfolio-progress" aria-hidden="true">
+      <div class="portfolio-progress__bar" id="portfolioProgressBar"></div>
+    </div>
+
+    <header class="p-nav">
+      <div class="p-nav__inner">
+        <a class="p-brand" href="#portfolioHero">
+          <span class="p-brand__mark">AG</span>
+          <span class="p-brand__meta">
+            <strong>Aditya Giri</strong>
+            <span>Cybersecurity &amp; Systems</span>
+          </span>
+        </a>
+        <nav class="p-links" aria-label="Portfolio sections">
+          <a href="#starterProjects">Work</a>
+          <a href="#securityFocus">Security</a>
+          <a href="#certificationsSection">Certifications</a>
+          <a href="#profileSection">Experience</a>
+          <a href="#contactSection">Contact</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="p-shell">
+      <!-- 1. Pure Editorial Portfolio Above the Fold (Cybersecurity + Systems Focus) -->
+      <section class="p-hero" id="portfolioHero" tabindex="-1">
+        <div class="p-hero__intro">
+          <h1 class="p-hero__title">Aditya Giri<span class="p-hero__title-serif">Cybersecurity, systems, and web software.</span></h1>
+          <p class="p-hero__lead">
+            Developer and cybersecurity enthusiast based in India exploring application security, zero-trust offline cryptography in Rust, automated web vulnerability scanners, and responsive terminal tools.
+          </p>
+          <div class="p-hero__actions">
+            <a class="p-flow-cta p-flow-cta--hero" href="#starterProjects">Selected work</a>
+            <a class="p-flow-cta p-flow-cta--muted" href="#securityFocus">Security focus</a>
+            <a class="p-flow-cta p-flow-cta--muted" href="#contactSection">LinkedIn &amp; Contact</a>
+          </div>
+          <div class="p-hero__facts">
+            <div><span>Based in</span><strong>India (IST)</strong></div>
+            <div><span>Focus</span><strong>Cybersecurity &amp; Systems</strong></div>
+            <div><span>Active Security</span><strong>Hopchat, Debian NAS</strong></div>
+          </div>
+        </div>
+
+        <aside class="p-projects-flow" id="starterProjects" aria-labelledby="starterProjectsTitle">
+          <div class="p-panel-head">
+            <div>
+              <h2 id="starterProjectsTitle">Selected work</h2>
+              <p>Shipped software and ongoing open-source experiments.</p>
+            </div>
+            <a class="p-panel-link" href="https://github.com/Aditya-Giri-4356" target="_blank" rel="noopener noreferrer">
+              <svg class="icon icon--solid" aria-hidden="true"><use href="#i-github"/></svg>
+              @Aditya-Giri-4356
+            </a>
+          </div>
+          <ul class="p-proj-list" id="starterProjectsList"></ul>
+        </aside>
+      </section>
+
+      <!-- 2. Cybersecurity & Applied Cryptography Practice (Intro Website Only) -->
+      <section class="p-section" id="securityFocus" aria-labelledby="securityHeading">
+        <h2 class="p-sec-title" id="securityHeading">Security practice <em>&amp; threat modeling</em></h2>
+        <p class="p-sec-lead">
+          Curious about how software fails under real network conditions—building defensive vulnerability scanners, zero-trust encrypted transports, and isolated self-hosted environments.
+        </p>
+        <div class="p-sec-grid-3">
+          <article class="p-sec-col">
+            <span class="p-sec-col__sub">Web &amp; AppSec</span>
+            <h3>Attack-Surface Auditing</h3>
+            <p>Exploring how web applications fail—studying HTTP security headers, input validation boundaries, session design, and practical threat modeling before shipping.</p>
+          </article>
+          <article class="p-sec-col">
+            <span class="p-sec-col__sub">Applied Cryptography</span>
+            <h3>Offline End-to-End Encryption</h3>
+            <p>Peer-to-peer messaging in Hopchat built without central servers—combining ephemeral X25519 key agreement, XChaCha20-Poly1305 envelopes, and Ed25519 TOFU identities over UDP &amp; BLE.</p>
+            <button class="p-flow-cta p-flow-cta--amber" type="button" data-preview-security="hopchat">Inspect Hopchat</button>
+          </article>
+          <article class="p-sec-col">
+            <span class="p-sec-col__sub">Systems Hardening</span>
+            <h3>Self-Hosted Linux Infrastructure</h3>
+            <p>Designing personal storage workflows on Debian hardware with minimized exposed ports, explicit trust boundaries, and full local key ownership away from third-party clouds.</p>
+            <button class="p-flow-cta p-flow-cta--amber" type="button" data-preview-security="nas">Inspect NAS Server</button>
+          </article>
+        </div>
+      </section>
+
+      <!-- 3. Verified Licenses & Certifications Ledger -->
+      <section class="p-section" id="certificationsSection" aria-labelledby="certificationsHeading">
+        <div class="p-certs-head">
+          <div>
+            <h2 class="p-sec-title" id="certificationsHeading">Certifications <em>&amp; credentials</em></h2>
+            <p class="p-sec-lead">Issued training credentials in adversarial frameworks, defensive cyber risk, Metasploit, and core programming.</p>
+          </div>
+          <a class="p-panel-link" href="https://www.linkedin.com/in/aditya-giri-794608360/details/certifications/" target="_blank" rel="noopener noreferrer">LinkedIn Credentials</a>
+        </div>
+        <ul class="p-cert-list" id="certificationsList"></ul>
+      </section>
+
+      <!-- 4. Background, LinkedIn, Stack & Direct Contact -->
+      <section class="p-section p-profile-grid" id="profileSection" aria-labelledby="profileHeading">
+        <div class="p-profile-col">
+          <h2 class="p-sec-title" id="profileHeading">Background, credentials <em>&amp; security</em></h2>
+          <p class="p-sec-lead">
+            Focused on practical engineering across cybersecurity, low-level cryptography, terminal user interfaces, and web applications—spanning offensive/defensive security research, offline X25519 peer-to-peer chat, and hardened self-hosted Debian hardware.
+          </p>
+
+          <div class="p-dossier-stream" id="starterLinkedInCards"></div>
+
+          <div class="p-contact-stream" id="contactSection">
+            <h3>Get in touch</h3>
+            <p>Reach out on LinkedIn, explore repositories on GitHub, or copy a profile handle below.</p>
+            <div class="p-contact-links">
+              <a class="p-flow-cta p-contact-link" href="https://www.linkedin.com/in/aditya-giri-794608360/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+              <a class="p-flow-cta p-contact-link" href="https://github.com/Aditya-Giri-4356" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a class="p-flow-cta p-contact-link" href="https://www.instagram.com/adityagiri.4356/" target="_blank" rel="noopener noreferrer">Instagram</a>
+              <a class="p-flow-cta p-contact-link" href="https://aditya-giri-4356.github.io/Photography_portfoilo/" target="_blank" rel="noopener noreferrer">Photography</a>
+            </div>
+            <div class="p-copy-row">
+              <button class="p-flow-cta" type="button" data-copy-text="https://www.linkedin.com/in/aditya-giri-794608360/">Copy LinkedIn URL</button>
+              <button class="p-flow-cta" type="button" data-copy-text="@Aditya-Giri-4356">Copy GitHub handle (@Aditya-Giri-4356)</button>
+              <span class="p-copy-status" id="copyStatusText" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="p-stack-col" aria-labelledby="stackHeading">
+          <h2 class="p-sec-title" id="stackHeading">Technical <em>stack</em></h2>
+          <p class="p-sec-lead">Languages, libraries, protocols, and graphics systems powering the projects above.</p>
+
+          <div class="stack-groups">
+            <div class="stack-group">
+              <h3>Systems &amp; Cryptography</h3>
+              <p class="stack-stream">Rust, Tokio, UDP Sockets, Bluetooth LE, X25519, XChaCha20-Poly1305, Ed25519, Debian Linux, Mitre ATT&amp;CK, Metasploit, Defensive Cyber Risk</p>
+            </div>
+            <div class="stack-group">
+              <h3>Terminal, CLI &amp; Native</h3>
+              <p class="stack-stream">Python, Textual TUI, Rich, Swift, SwiftUI, iOS CRT Interfaces, System Audio Capture</p>
+            </div>
+            <div class="stack-group">
+              <h3>Web, AI &amp; Graphics</h3>
+              <p class="stack-stream">TypeScript, React 19, FastAPI, Supabase, Gemini API, Three.js, GLSL Shaders, Rapier Physics</p>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- 3. The Narrative Turn (Introduced Only As Visitor Scrolls Down) -->
+      <section class="p-reveal-intro" id="experienceReveal" aria-labelledby="revealHeading">
+        <p class="p-kicker">One more way to browse</p>
+        <h2 class="p-reveal-intro__title" id="revealHeading">Every project above also lives inside <em>a dark two-floor building.</em></h2>
+        <p class="p-reveal-intro__lead">
+          Prefer not to stop at static links? Everything on this page is also mounted inside a randomized WebGL first-person stealth space where patrolling guards watch the halls, grid blackouts cut the lights, and each room holds an interactive project terminal. Reach the elevator for Floor 2 to inspect my full LinkedIn archive.
+        </p>
+        <p class="p-reveal-intro__cue">Keep scrolling—each control opens its own full screen below, one at a time.</p>
+      </section>
+
+      <!-- 4. Scroll-Driven Controls Walkthrough (One Isolated Control Per Viewport) -->
+      <section class="p-section p-controls" id="controlsSection" aria-label="Field controls walkthrough">
+
+        <div class="controls-scrolly">
+          <div class="controls-stage-wrap">
+            <div class="controls-stage" id="controlsStage" data-active-step="1">
+              <div class="controls-stage__bar">
+                <span class="controls-stage__counter" id="stageCounter">CONTROL 01 / 06</span>
+                <span class="controls-stage__tag" id="stageTag">Movement &amp; Stance</span>
+              </div>
+              <div class="controls-stage__visual" id="stageVisual" aria-hidden="true">
+                <svg viewBox="0 0 360 220" class="stage-svg">
+                  <g class="stage-layer stage-layer--1">
+                    <rect x="148" y="34" width="44" height="40" rx="4" class="s-key"/><text x="170" y="59">W</text>
+                    <rect x="96" y="84" width="44" height="40" rx="4" class="s-key"/><text x="118" y="109">A</text>
+                    <rect x="148" y="84" width="44" height="40" rx="4" class="s-key"/><text x="170" y="109">S</text>
+                    <rect x="200" y="84" width="44" height="40" rx="4" class="s-key"/><text x="222" y="109">D</text>
+                    <line x1="74" y1="166" x2="146" y2="166" class="s-key--sub" stroke-width="1.5"/><text x="110" y="156">SHIFT</text>
+                    <line x1="162" y1="166" x2="202" y2="166" class="s-key--sub" stroke-width="1.5"/><text x="182" y="156">C</text>
+                    <line x1="216" y1="166" x2="282" y2="166" class="s-key--sub" stroke-width="1.5"/><text x="249" y="156">Z / X</text>
+                  </g>
+                  <g class="stage-layer stage-layer--2">
+                    <circle cx="180" cy="100" r="56" class="s-ring"/>
+                    <circle cx="180" cy="100" r="24" class="s-ring s-ring--inner"/>
+                    <path d="M108 100 H150 M210 100 H252 M180 28 V70 M180 130 V172" class="s-stroke"/>
+                    <circle cx="180" cy="100" r="4" class="s-dot"/>
+                    <text x="108" y="196">LMB · FIRE</text>
+                    <text x="252" y="196">RMB · ADS</text>
+                  </g>
+                  <g class="stage-layer stage-layer--3">
+                    <polygon points="104,104 326,38 326,170" class="s-cone"/>
+                    <circle cx="72" cy="104" r="22" class="s-key"/><text x="72" y="109">F</text>
+                    <circle cx="294" cy="64" r="8" class="s-alarm"/>
+                    <text x="224" y="182">60A FUSE + SWITCHBOARD</text>
+                  </g>
+                  <g class="stage-layer stage-layer--4">
+                    <line x1="46" y1="90" x2="102" y2="90" class="s-key" stroke-width="2"/><text x="74" y="76">1 · AR</text>
+                    <line x1="114" y1="90" x2="170" y2="90" class="s-key--sub" stroke-width="1.5"/><text x="142" y="76">2 · P90</text>
+                    <line x1="182" y1="90" x2="242" y2="90" class="s-key--sub" stroke-width="1.5"/><text x="212" y="76">3 · M870</text>
+                    <line x1="254" y1="90" x2="314" y2="90" class="s-key--sub" stroke-width="1.5"/><text x="284" y="76">4 · SNP</text>
+                    <line x1="92" y1="158" x2="268" y2="158" class="s-key" stroke-width="2"/><text x="180" y="144">R · RELOAD OR SILENCE RADIO</text>
+                  </g>
+                  <g class="stage-layer stage-layer--5">
+                    <polygon points="180,34 218,120 180,100 142,120" class="s-chevron"/>
+                    <text x="112" y="168">Q · CYCLE ROOM</text>
+                    <text x="248" y="168">E · BREACH / LIFT</text>
+                  </g>
+                  <g class="stage-layer stage-layer--6">
+                    <rect x="64" y="42" width="134" height="92" rx="4" class="s-screen"/>
+                    <path d="M84 68 H176 M84 88 H160 M84 108 H144" class="s-stroke"/>
+                    <text x="262" y="74">↑ / ↓ · SCROLL</text>
+                    <text x="262" y="116">P · PHOTO MODE</text>
+                    <text x="180" y="178">ESC · PAUSE OR SITE</text>
+                  </g>
+                </svg>
+              </div>
+              <p class="controls-stage__caption" id="stageCaption">Navigate randomized corridors, duck behind crates, and lean cleanly around doorways.</p>
+              <div class="controls-stage__dots" role="tablist" aria-label="Control steps">
+                <button class="stage-dot is-active" type="button" data-jump-step="1">01</button>
+                <button class="stage-dot" type="button" data-jump-step="2">02</button>
+                <button class="stage-dot" type="button" data-jump-step="3">03</button>
+                <button class="stage-dot" type="button" data-jump-step="4">04</button>
+                <button class="stage-dot" type="button" data-jump-step="5">05</button>
+                <button class="stage-dot" type="button" data-jump-step="6">06</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-steps" id="controlsStepsList">
+            <article class="control-step is-active" data-step="1" data-tag="Movement &amp; Stance" data-caption="Navigate randomized corridors, duck behind crates, and lean cleanly around doorways.">
+              <span class="control-step__num">01</span>
+              <h3>Move, crouch &amp; lean around corners</h3>
+              <p>Move between project rooms with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> and hold <kbd>Shift</kbd> to sprint. Drop behind crates with <kbd>C</kbd>, and lean left or right with <kbd>Z</kbd> / <kbd>X</kbd> before stepping into dark sightlines.</p>
+              <div class="control-step__keys"><kbd>W A S D</kbd> Move <kbd>Shift</kbd> Sprint <kbd>C</kbd> Crouch <kbd>Z / X</kbd> Peek</div>
+            </article>
+
+            <article class="control-step" data-step="2" data-tag="Aim &amp; Fire" data-caption="Sweep hallways smoothly with pointer-locked mouse look and tighten spread with optic ADS.">
+              <span class="control-step__num">02</span>
+              <h3>Mouse look &amp; precision fire</h3>
+              <p>Pointer lock turns mouse motion into crisp first-person look. Click <kbd>LMB</kbd> to engage patrolling guards and hold <kbd>RMB</kbd> to aim down sights with tighter spread.</p>
+              <div class="control-step__keys"><kbd>Mouse</kbd> Aim <kbd>LMB</kbd> Fire <kbd>RMB</kbd> Aim Down Sights</div>
+            </article>
+
+            <article class="control-step" data-step="3" data-tag="Blackouts &amp; Flashlight" data-caption="Illuminate unlit rooms with your gun light, and fix blown switchboards with 60A fuses.">
+              <span class="control-step__num">03</span>
+              <h3>Weapon light &amp; blackout recovery</h3>
+              <p>Project vaults sit behind pitch-dark doorways, and grid surges periodically trip blinking red emergency strobes across the building. Press <kbd>F</kbd> for your gun flashlight and restore power with a <kbd>60A Fuse</kbd>.</p>
+              <div class="control-step__keys"><kbd>F</kbd> Flashlight <kbd>E</kbd> Grab 60A Fuse &amp; Restore Grid</div>
+            </article>
+
+            <article class="control-step" data-step="4" data-tag="Arsenal &amp; Radio" data-caption="Swap four distinct weapons on the fly and reload cleanly—or press R to silence active radio comms.">
+              <span class="control-step__num">04</span>
+              <h3>Four weapons, reload &amp; radio silence</h3>
+              <p>Switch effortlessly between the AR-181 Rifle, FN P90 SMG, M870 Shotgun, and Sniper using <kbd>1</kbd>–<kbd>4</kbd>. Hit <kbd>R</kbd> to reload—or tap <kbd>R</kbd> anytime to silence Handler radio chatter.</p>
+              <div class="control-step__keys"><kbd>1–4</kbd> Swap Guns <kbd>R</kbd> Reload / Silence Radio</div>
+            </article>
+
+            <article class="control-step" data-step="5" data-tag="Waypoint &amp; Floor 2 Elevator" data-caption="Follow the dynamic waypoint chevron to every project terminal, then ride the elevator to Floor 2.">
+              <span class="control-step__num">05</span>
+              <h3>Dynamic waypoint &amp; elevator breach</h3>
+              <p>Follow the glowing floor chevron and HUD compass toward the next project room. Cycle targets with <kbd>Q</kbd>, press <kbd>E</kbd> to inspect terminals, and board the elevator to explore Floor 2’s LinkedIn &amp; Credentials wing.</p>
+              <div class="control-step__keys"><kbd>Q</kbd> Cycle Room <kbd>E</kbd> Breach Terminal / Elevator</div>
+            </article>
+
+            <article class="control-step" data-step="6" data-tag="3D Side Displays &amp; Photo Mode" data-caption="Scroll 3D companion screens directly on the walls, capture scenes with Photo Mode, or pause anytime.">
+              <span class="control-step__num">06</span>
+              <h3>Scrollable 3D monitors &amp; Photo Mode</h3>
+              <p>Next to every project banner hangs an interactive 3D companion screen covering the build architecture and bio—scroll pages in-world using Mouse Wheel or <kbd>↑</kbd> / <kbd>↓</kbd>. Toggle Photo Mode with <kbd>P</kbd> or press <kbd>Esc</kbd> to return to this site.</p>
+              <div class="control-step__keys"><kbd>↑ / ↓</kbd> Scroll 3D Screen <kbd>P</kbd> Photo Mode <kbd>Esc</kbd> Pause</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Free-Flowing Finale -->
+      <section class="p-launch" id="launchSection" aria-labelledby="launchHeading">
+        <div class="p-launch__flow">
+          <div class="p-launch__info">
+            <p class="p-kicker">Sector seed <span id="landingSeed">FL1 #0000</span> ready</p>
+            <h2 id="launchHeading">Step inside.</h2>
+            <p>Floor 1 holds all 7 randomized project rooms. Ride the elevator inside to explore Floor 2’s LinkedIn archive.</p>
+          </div>
+          <div class="p-launch__actions">
+            <button class="p-flow-cta p-flow-cta--hero" id="landingEnterGameBtn" type="button">Launch interactive building</button>
+            <button class="p-flow-cta p-flow-cta--muted" id="landingRerollBtn" type="button">Randomize layout</button>
+            <a class="p-flow-cta p-flow-cta--muted" href="#portfolioHero">Back to top</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- Project Case File Modal (Native <dialog>) -->
+  <dialog class="dossier dossier--case" id="caseDialog" closedby="any" aria-labelledby="caseTitle">
+    <div class="dossier__bar" id="caseBar">
+      <div class="dossier__brand">
+        <span class="dossier__mark" aria-hidden="true">AG</span>
+        <span class="dossier__meta">Project dossier</span>
+      </div>
+      <div class="dossier__bar-right">
+        <span class="dossier__badge" id="caseStatus">OPEN SOURCE</span>
+        <button class="dialog-close" type="button" data-close-dialog="caseDialog" aria-label="Close project file">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dossier__body" id="caseBody"></div>
+  </dialog>
+
+  <!-- Operator Profile Modal (Native <dialog>) -->
+  <dialog class="dossier dossier--profile" id="aboutDialog" closedby="any" aria-labelledby="aboutTitle">
+    <div class="dossier__bar dossier__bar--neutral">
+      <div class="dossier__brand">
+        <span class="dossier__mark" aria-hidden="true">AG</span>
+        <span class="dossier__meta">Operator profile</span>
+      </div>
+      <div class="dossier__bar-right">
+        <span class="dossier__badge">Personnel file</span>
+        <button class="dialog-close" type="button" data-close-dialog="aboutDialog" aria-label="Close operator profile">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dossier__body">
+      <div class="profile-head">
+        <div class="profile-avatar" aria-hidden="true">AG</div>
+        <div>
+          <h1 class="dossier__title" id="aboutTitle">Aditya Giri</h1>
+          <p class="dossier__tagline">Systems developer building terminal tools, encrypted messengers, AI study apps &amp; home-lab servers.</p>
+        </div>
+      </div>
+      <p class="dossier__desc">I’m Aditya, a developer from India who enjoys turning low-level ideas into fast, tactile software—from GPS inside a terminal to offline peer-to-peer chat in Rust. This portfolio puts all seven featured builds inside a randomized stealth-shooter floorplan.</p>
+      <dl class="facts-grid">
+        <div><dt>Location</dt><dd>India (IST)</dd></div>
+        <div><dt>Languages</dt><dd>Rust, Python, Swift, TypeScript</dd></div>
+        <div><dt>Active builds</dt><dd>Hopchat + Debian NAS</dd></div>
+      </dl>
+      <div class="dossier__actions">
+        <a class="btn btn--primary" href="https://github.com/Aditya-Giri-4356" target="_blank" rel="noopener noreferrer">
+          <svg class="icon icon--solid" aria-hidden="true"><use href="#i-github"/></svg>
+          GitHub
+        </a>
+        <a class="btn btn--ink" href="https://www.instagram.com/adityagiri.4356/" target="_blank" rel="noopener noreferrer">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-instagram"/></svg>
+          Instagram
+        </a>
+        <a class="btn btn--ink" href="https://aditya-giri-4356.github.io/Photography_portfoilo/" target="_blank" rel="noopener noreferrer">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-camera"/></svg>
+          Photography
+        </a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Project Directory Modal (Native <dialog>) -->
+  <dialog class="dossier dossier--directory" id="directoryDialog" closedby="any" aria-labelledby="directoryTitle">
+    <div class="dossier__bar dossier__bar--neutral">
+      <div class="dossier__brand">
+        <span class="dossier__mark" aria-hidden="true">AG</span>
+        <span class="dossier__meta">Building manifest</span>
+      </div>
+      <div class="dossier__bar-right">
+        <span class="dossier__badge">Intel index</span>
+        <button class="dialog-close" type="button" data-close-dialog="directoryDialog" aria-label="Close project directory">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dossier__body">
+      <h1 class="dossier__title" id="directoryTitle">All 7 projects &amp; 5 campus zones</h1>
+      <p class="dossier__desc">Inspect any project dossier immediately, point the HUD waypoint arrow, or fast-travel to any discovered zone landmark.</p>
+      <div id="chapterSelect" style="margin-bottom:14px"></div>
+      <div id="zoneFastTravel" style="margin-bottom:16px"></div>
+      <ul class="dir-list" id="directoryList"></ul>
+    </div>
+  </dialog>
+
+  <!-- Scrollable Companion Display Reader (Project Deep-Dive & About the Builder) -->
+  <dialog class="dossier dossier--directory" id="infoReaderDialog" closedby="any" aria-labelledby="infoReaderTitle">
+    <div class="dossier__bar" id="infoReaderBar">
+      <div class="dossier__brand">
+        <span class="dossier__mark" aria-hidden="true">AG</span>
+        <span class="dossier__meta">Side display</span>
+      </div>
+      <div class="dossier__bar-right">
+        <span class="dossier__badge" id="infoReaderBadge">SIDE DISPLAY // ARCHIVE</span>
+        <button class="dialog-close" type="button" data-close-dialog="infoReaderDialog" aria-label="Close display reader">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="reader-toolbar" id="infoReaderTabs" role="tablist" aria-label="Display pages">
+      <button class="reader-tab is-active" type="button" data-reader-sec="0">1. Project Build</button>
+      <button class="reader-tab" type="button" data-reader-sec="1">2. About the Builder</button>
+      <button class="reader-tab" type="button" data-reader-sec="2">3. Skills &amp; Stack</button>
+      <button class="reader-tab" type="button" data-reader-sec="3">4. Links &amp; Socials</button>
+    </div>
+    <div class="dossier__body reader-scroll" id="infoReaderBody" tabindex="0"></div>
+    <div class="reader-footer">
+      <div class="reader-footer__nav">
+        <button class="btn btn--small btn--ink" id="infoScrollUp" type="button">▲ Scroll Up</button>
+        <button class="btn btn--small btn--ink" id="infoScrollDown" type="button">▼ Scroll Down</button>
+        <span class="reader-hint" id="infoScrollHint">Use mouse wheel or ↑ / ↓ keys to scroll</span>
+      </div>
+      <button class="btn btn--small btn--primary" id="infoReaderResume" type="button">Resume mission</button>
+    </div>
+  </dialog>
+
+  <!-- Credits Modal (Native <dialog>) -->
+  <dialog class="dossier dossier--directory" id="creditsDialog" closedby="any" aria-labelledby="creditsTitle">
+    <div class="dossier__bar dossier__bar--neutral">
+      <div class="dossier__brand">
+        <span class="dossier__mark" aria-hidden="true">AG</span>
+        <span class="dossier__meta">Credits &amp; licenses</span>
+      </div>
+      <div class="dossier__bar-right">
+        <span class="dossier__badge">Asset ledger</span>
+        <button class="dialog-close" type="button" data-close-dialog="creditsDialog" aria-label="Close credits">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dossier__body">
+      <h1 class="dossier__title" id="creditsTitle">Asset &amp; Engine Credits</h1>
+      <p class="dossier__desc">3D models provided by Sketchfab (13 CC Attribution models in <code>assets/models/sketchfab/</code> plus bundled CC0 1.0 models).</p>
+      <ul class="dir-list">
+        <li class="dir-item"><div><strong>Sketchfab — Player Arsenal (AR-181, FN P90, M870, Sniper)</strong><br><span>Frostoise, TastyTony, milinam2002, bumstrum — CC Attribution</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Animated Hostiles (Modern Army 23-clip, Futuristic Soldier 7-clip)</strong><br><span>m152027350, slagperch3d — CC Attribution (<code>sf-anim-army.glb</code>, <code>sf-anim-future.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Elevator &amp; Metal Door Bunker</strong><br><span>pixelconstruct, ittoKubashi7 — CC Attribution (<code>sf-elevator.glb</code>, <code>sf-bunker-door.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Army Character 1 (NVG Operator NPC)</strong><br><span>MirzaArrafiERV_45 — CC Attribution (<code>sf-army-1.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Sandbag [Low Poly Realist]</strong><br><span>Islide — CC Attribution (<code>sf-sandbag.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Gun Targets</strong><br><span>FrodoUndead — CC Attribution (<code>sf-shooting-target.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Military Crates</strong><br><span>luddepubde — CC Attribution (<code>sf-military-crate.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Electrical Panel</strong><br><span>Prstk — CC Attribution (<code>sf-electrical-panel.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — Trainig bot (in progress)</strong><br><span>mrudkovsky — CC Attribution (<code>sf-training-bot.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Sketchfab — AR-181</strong><br><span>Frostoise — CC Attribution (<code>sf-rifle.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Low Poly SWAT Officer</strong><br><span>Quaternius — CC0 1.0 Universal (<code>low-poly-swat-officer.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Arena Soldier Character</strong><br><span>Kenney — CC0 1.0 Universal (<code>arena-soldier-character.glb</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Control Desk / Computer / Barrier / Radar</strong><br><span>Kenney — CC0 1.0 Universal (<code>mintdotgg/free-low-poly-models</code>)</span></div></li>
+        <li class="dir-item"><div><strong>Three.js &amp; Audio Systems</strong><br><span>Three.js (MIT License) · Space Grotesk (SIL OFL) · Procedural Web Audio + CC0 field recordings</span></div></li>
+        <li class="dir-item"><div><strong>Field Recordings — Lighting, Power &amp; Doors</strong><br><span>Freesound CC0 1.0 (Philip_Berger, ChrisTutorials, Crinkem, Qvantor, kentspublicdomain, CHallSmith, ZapertyHD, ATP2-kh, PlayPauseAndRewind, DeVern) · Kenney RPG Audio CC0 1.0 — trimmed &amp; mixed to mono</span></div></li>
+        <li class="dir-item"><div><strong>Prompt Origin</strong><br><span>Game prompt copied from 3dai.in (<code>https://vi3w.in/guides/fps-game-ai-prompt</code>)</span></div></li>
+      </ul>
+    </div>
+  </dialog>
+
+  <noscript>
+    <section class="noscript">
+      <h1>Aditya Giri — Portfolio Projects</h1>
+      <p>The 3D first-person shooter requires JavaScript and WebGL, but every project is linked below:</p>
+      <ul>
+        <li><a href="https://github.com/Aditya-Giri-4356/termgps">TermGPS</a> — Turn-by-turn GPS in your terminal.</li>
+        <li><a href="https://github.com/Aditya-Giri-4356/hopchat">Hopchat</a> — Encrypted offline terminal messenger in Rust (WIP).</li>
+        <li><a href="https://fusion-notes.netlify.app/">FUSION-NOTES</a> — AI-synthesized study guides as a PWA.</li>
+        <li><a href="https://github.com/Aditya-Giri-4356/AUDIO.TUI">Audio.TUI</a> — Terminal music player with a real-time visualizer.</li>
+        <li><a href="https://aditya-giri-4356.github.io/Swift_type./">Swift_type.</a> — 15-second adaptive typing test.</li>
+        <li><a href="https://github.com/Aditya-Giri-4356/Spt-term">SptTerm</a> — Retro terminal Spotify player interface for iOS.</li>
+        <li><a href="https://github.com/Aditya-Giri-4356">NAS Server</a> — Debian-based self-hosted storage build (WIP).</li>
+      </ul>
+    </section>
+  </noscript>
+
+  <div id="shaftFade" aria-hidden="true" style="position:fixed;inset:0;z-index:85;background:radial-gradient(circle at center,#121926 0%,#05070b 100%);opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:15px;letter-spacing:0.16em;color:#f5a623;font-weight:700"><span id="shaftFadeText">▲ ASCENDING</span></div>
+
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three-esm/three.module.js" } }
+  </script>
+  <script type="module" src="vendor/three-esm/boot.js?v=1"></script>
+</body>
+</html>

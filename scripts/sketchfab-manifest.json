@@ -1,0 +1,77 @@
+{
+  "note": "Curated CC0 / CC-BY Sketchfab models selected strictly from public search API JSON (within Killhouse face and texture budgets). Run `npm run fetch:sketchfab` once SKETCHFAB_API_TOKEN is saved in .env.",
+  "models": [
+    {
+      "id": "sf-sandbag",
+      "uid": "7d52600a15c747749d845d9f906045cf",
+      "name": "Sandbag [Low Poly Realist]",
+      "author": "Islide",
+      "license": "CC Attribution",
+      "role": "cover-prop",
+      "faces": 712,
+      "maxTexture": 2048,
+      "targetFile": "assets/models/sketchfab/sf-sandbag.glb",
+      "url": "https://sketchfab.com/3d-models/none-7d52600a15c747749d845d9f906045cf"
+    },
+    {
+      "id": "sf-shooting-target",
+      "uid": "eb9fbe283faa41ef8685359a0769d303",
+      "name": "Gun Targets",
+      "author": "FrodoUndead",
+      "license": "CC Attribution",
+      "role": "target-prop",
+      "faces": 2343,
+      "maxTexture": 2048,
+      "targetFile": "assets/models/sketchfab/sf-shooting-target.glb",
+      "url": "https://sketchfab.com/3d-models/none-eb9fbe283faa41ef8685359a0769d303"
+    },
+    {
+      "id": "sf-military-crate",
+      "uid": "4c9619e4336f4cbe9390d4c679e04fc2",
+      "name": "Military Crates",
+      "author": "luddepubde",
+      "license": "CC Attribution",
+      "role": "crate-prop",
+      "faces": 9120,
+      "maxTexture": 2048,
+      "targetFile": "assets/models/sketchfab/sf-military-crate.glb",
+      "url": "https://sketchfab.com/3d-models/none-4c9619e4336f4cbe9390d4c679e04fc2"
+    },
+    {
+      "id": "sf-electrical-panel",
+      "uid": "75367f3627374636ad1d9ad858a66c6b",
+      "name": "Electrical Panel",
+      "author": "Prstk",
+      "license": "CC Attribution",
+      "role": "wall-prop",
+      "faces": 4548,
+      "maxTexture": 2048,
+      "targetFile": "assets/models/sketchfab/sf-electrical-panel.glb",
+      "url": "https://sketchfab.com/3d-models/none-75367f3627374636ad1d9ad858a66c6b"
+    },
+    {
+      "id": "sf-training-bot",
+      "uid": "3f46e348a12d430f9b6f2bd47ddcdb4c",
+      "name": "Trainig bot (in progress)",
+      "author": "mrudkovsky",
+      "license": "CC Attribution",
+      "role": "opponent-prop",
+      "faces": 5290,
+      "maxTexture": 2048,
+      "targetFile": "assets/models/sketchfab/sf-training-bot.glb",
+      "url": "https://sketchfab.com/3d-models/none-3f46e348a12d430f9b6f2bd47ddcdb4c"
+    },
+    {
+      "id": "sf-rifle",
+      "uid": "f32fe06215434fb2a159d29343079a1e",
+      "name": "AR-181",
+      "author": "Frostoise",
+      "license": "CC Attribution",
+      "role": "weapon-prop",
+      "faces": 4582,
+      "maxTexture": 2048,
+      "targetFile": "assets/models/sketchfab/sf-rifle.glb",
+      "url": "https://sketchfab.com/3d-models/none-f32fe06215434fb2a159d29343079a1e"
+    }
+  ]
+}
