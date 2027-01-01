@@ -12,7 +12,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/instrument-serif-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
   <a class="skip-link" href="#portfolioLanding">Skip to portfolio &amp; projects</a>
@@ -594,6 +594,10 @@
             <p class="p-kicker">Sector seed <span id="landingSeed">FL1 #0000</span> ready</p>
             <h2 id="launchHeading">Step inside.</h2>
             <p>Floor 1 holds all 7 randomized project rooms. Ride the elevator inside to explore Floor 2’s LinkedIn archive.</p>
+            <p class="phone-launch-note" id="phoneLaunchNote" role="note">
+              <span class="phone-launch-note__dot" aria-hidden="true"></span>
+              <span><strong>Heads up:</strong> the 3D game isn’t optimized for phones yet. Tap launch for details — a mobile-optimized build is coming in a future update.</span>
+            </p>
           </div>
           <div class="p-launch__actions">
             <button class="p-flow-cta p-flow-cta--hero" id="landingEnterGameBtn" type="button">Launch interactive building</button>
@@ -756,6 +760,26 @@
         <li class="dir-item"><div><strong>Field Recordings — Lighting, Power &amp; Doors</strong><br><span>Freesound CC0 1.0 (Philip_Berger, ChrisTutorials, Crinkem, Qvantor, kentspublicdomain, CHallSmith, ZapertyHD, ATP2-kh, PlayPauseAndRewind, DeVern) · Kenney RPG Audio CC0 1.0 — trimmed &amp; mixed to mono</span></div></li>
         <li class="dir-item"><div><strong>Prompt Origin</strong><br><span>Game prompt copied from 3dai.in (<code>https://vi3w.in/guides/fps-game-ai-prompt</code>)</span></div></li>
       </ul>
+    </div>
+  </dialog>
+
+  <!-- Phone / touch-device notice: shown when a phone tries to launch the game -->
+  <dialog class="phone-notice" id="phoneNotice" closedby="any" aria-labelledby="phoneNoticeTitle" aria-describedby="phoneNoticeDesc">
+    <div class="phone-notice__inner">
+      <div class="phone-notice__top">
+        <p class="phone-notice__kicker"><span class="phone-notice__dot" aria-hidden="true"></span>Mobile build in progress</p>
+        <button class="dialog-close" type="button" data-close-dialog="phoneNotice" aria-label="Close notice">
+          <svg class="icon icon--fill-none" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <h2 class="phone-notice__title" id="phoneNoticeTitle">Not optimized for phones<em>yet.</em></h2>
+      <p class="phone-notice__body" id="phoneNoticeDesc">Blacksite is a first-person 3D FPS built for a desktop keyboard, mouse and GPU. <strong>It isn’t optimized for phones yet</strong> — it runs badly on one, and we’d rather you didn’t judge it by that.</p>
+      <p class="phone-notice__note">A phone-optimized build is planned for a future update — hang tight and check back soon. Meanwhile, the full portfolio and every project are right here and work great on mobile.</p>
+      <div class="phone-notice__actions">
+        <button class="phone-notice__link phone-notice__link--primary" id="phoneNoticeBrowse" type="button">Browse the portfolio</button>
+        <a class="phone-notice__link" href="https://github.com/Aditya-Giri-4356/portfolio" target="_blank" rel="noopener noreferrer">Follow updates on GitHub</a>
+        <button class="phone-notice__skip" id="phoneNoticeContinue" type="button">Continue anyway</button>
+      </div>
     </div>
   </dialog>
 

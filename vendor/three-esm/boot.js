@@ -26,5 +26,5 @@ const loadScript = (src, isModule = false) => new Promise((resolve, reject) => {
   await loadScript('dungeon.js?v=8');
   await loadScript('world.js?v=30');
   await loadScript('ragdoll.js?v=3', true);
-  await loadScript('app.js?v=40');
+  await loadScript('app.js?v=41');
 })();

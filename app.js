@@ -15,6 +15,17 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const IS_COARSE = window.matchMedia('(pointer: coarse)').matches;
+  // Phones / small touch screens: the 3D FPS is desktop-first, so we show a
+  // "not optimized for phones yet" notice instead of launching the game.
+  // Override with ?mobile=1 (force notice) or ?desktop=1 (bypass) for testing.
+  const PHONE_QUERY = new URLSearchParams(window.location.search);
+  const PHONE_UA = /Android.+Mobile|iPhone|iPod|Windows Phone|Mobile Safari/i.test(navigator.userAgent || '');
+  const IS_PHONE = !PHONE_QUERY.has('desktop') && !PHONE_QUERY.has('shot') && (
+    PHONE_QUERY.get('mobile') === '1'
+    || PHONE_UA
+    || (IS_COARSE && Math.min(window.screen.width, window.screen.height) <= 900)
+  );
+  let phoneBypass = false;
 
   const els = {
     canvas: $('#scene'),
@@ -99,6 +110,10 @@
     heroEnterGameBtn: $('#heroEnterGameBtn'),
     landingEnterGameBtn: $('#landingEnterGameBtn'),
     landingRerollBtn: $('#landingRerollBtn'),
+    phoneNotice: $('#phoneNotice'),
+    phoneLaunchNote: $('#phoneLaunchNote'),
+    phoneNoticeBrowse: $('#phoneNoticeBrowse'),
+    phoneNoticeContinue: $('#phoneNoticeContinue'),
     downOverlay: $('#downOverlay'),
     respawnBtn: $('#respawnBtn'),
     downRerollBtn: $('#downRerollBtn'),
@@ -3925,7 +3940,18 @@
     });
   }
 
+  function openPhoneNotice() {
+    if (!els.phoneNotice) return;
+    Sound.tap();
+    if (!els.phoneNotice.open) els.phoneNotice.showModal();
+    if (els.phoneNoticeBrowse) els.phoneNoticeBrowse.focus({ preventScroll: true });
+  }
+
   function enterFromPortfolioSite() {
+    if (IS_PHONE && !phoneBypass) {
+      openPhoneNotice();
+      return;
+    }
     if (!els.portfolioLanding) {
       enterBuilding();
       return;
@@ -3998,6 +4024,33 @@
     if (els.navEnterGameBtn) els.navEnterGameBtn.addEventListener('click', enterFromPortfolioSite);
     if (els.heroEnterGameBtn) els.heroEnterGameBtn.addEventListener('click', enterFromPortfolioSite);
     if (els.landingEnterGameBtn) els.landingEnterGameBtn.addEventListener('click', enterFromPortfolioSite);
+    if (els.phoneNoticeBrowse) {
+      els.phoneNoticeBrowse.addEventListener('click', () => {
+        Sound.tap();
+        if (els.phoneNotice) els.phoneNotice.close();
+        const target = document.getElementById('starterProjects');
+        if (!target) return;
+        // Wait a frame so the dialog's focus-return to the launch button can't yank the scroll back
+        requestAnimationFrame(() => {
+          // 'instant' (not 'auto'): CSS scroll-behavior is smooth here, and a smooth scroll
+          // across the whole landing takes seconds and gets interrupted by focus restoration
+          target.scrollIntoView({ behavior: 'instant', block: 'start' });
+          const heading = document.getElementById('starterProjectsTitle');
+          if (heading) {
+            heading.setAttribute('tabindex', '-1');
+            heading.focus({ preventScroll: true });
+          }
+        });
+      });
+    }
+    if (els.phoneNoticeContinue) {
+      els.phoneNoticeContinue.addEventListener('click', () => {
+        Sound.tap();
+        phoneBypass = true;
+        if (els.phoneNotice) els.phoneNotice.close();
+        enterFromPortfolioSite();
+      });
+    }
     if (els.briefingPortfolioBtn) els.briefingPortfolioBtn.addEventListener('click', returnToPortfolioSite);
     if (els.hudPortfolioBtn) els.hudPortfolioBtn.addEventListener('click', returnToPortfolioSite);
     if (els.landingRerollBtn) els.landingRerollBtn.addEventListener('click', () => { Sound.tap(); buildNewSector(); });
@@ -4271,6 +4324,7 @@
   }
 
   function init() {
+    if (IS_PHONE) document.documentElement.classList.add('is-phone-device');
     refreshSoundUI();
     renderPortfolioLanding();
     bindEvents();
