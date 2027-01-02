@@ -33,10 +33,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/sw.js')) return;
 
-  // Page navigations: network-first (instant deploys) with offline cache fallback
+  // Page navigations: network-first, bypassing the browser's 10-minute HTTP cache so a
+  // fresh deploy is picked up immediately; cached HTML is only an offline fallback.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           cachePut(req, res);
           return res;
