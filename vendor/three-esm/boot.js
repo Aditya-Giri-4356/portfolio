@@ -29,7 +29,7 @@ const loadScript = (src, isModule = false) => new Promise((resolve, reject) => {
 
 window.BlacksiteBoot = (async () => {
   emit(40, 'Engine ready · loading game modules');
-  await loadScript('glb.js?v=3');
+  await loadScript('glb.js?v=4');
   emit(46, 'Loading materials');
   await loadScript('audio.js?v=9');
   if (!window.Dungeon) await loadScript('dungeon.js?v=9');

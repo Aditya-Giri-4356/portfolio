@@ -48,9 +48,17 @@
         } else if (acc.componentType === 5123) {
           const v = view.getUint16(off, true);
           out[i * compCount + k] = acc.normalized ? v / 65535 : v;
+        } else if (acc.componentType === 5122) {
+          // KHR_mesh_quantization: signed 16-bit normalized POSITION / NORMAL / TANGENT
+          const v = view.getInt16(off, true);
+          out[i * compCount + k] = acc.normalized ? Math.max(v / 32767, -1) : v;
         } else if (acc.componentType === 5121) {
           const v = view.getUint8(off);
           out[i * compCount + k] = acc.normalized ? v / 255 : v;
+        } else if (acc.componentType === 5120) {
+          // KHR_mesh_quantization: signed 8-bit normalized attributes
+          const v = view.getInt8(off);
+          out[i * compCount + k] = acc.normalized ? Math.max(v / 127, -1) : v;
         }
       }
     }

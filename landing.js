@@ -446,7 +446,7 @@
     bootPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.type = 'module';
-      s.src = 'vendor/three-esm/boot.js?v=2';
+      s.src = 'vendor/three-esm/boot.js?v=3';
       launchScript = s;
       s.onload = () => {
         Promise.resolve(window.BlacksiteBoot).then((api) => {
