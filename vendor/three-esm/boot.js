@@ -34,7 +34,7 @@ window.BlacksiteBoot = (async () => {
   await loadScript('audio.js?v=9');
   if (!window.Dungeon) await loadScript('dungeon.js?v=9');
   emit(56, 'Pouring concrete floors');
-  await loadScript('world.js?v=31');
+  await loadScript('world.js?v=32');
   emit(74, 'Furnishing rooms');
   await loadScript('ragdoll.js?v=4', true);
   emit(80, 'Building the floorplan');

@@ -1442,7 +1442,7 @@
           rHand: [0.004, -0.072, 0.08], lHand: [-0.006, -0.032, -0.16]
         },
         {
-          idx: 1, url: 'assets/models/sketchfab/sf-p90.glb',
+          idx: 1, url: 'assets/models/sketchfab/sf-p90.glb?v=2',
           len: 0.54, rot: [Math.PI * 0.5, 0, 0], pos: [0.00, -0.02, -0.10],
           rHand: [0.004, -0.068, 0.02], lHand: [-0.006, -0.042, -0.16]
         },
