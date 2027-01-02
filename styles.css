@@ -3282,6 +3282,73 @@ dialog.dossier[open]:where(:not([data-closing]))::backdrop {
   gap: 28px;
 }
 
+/* On-demand engine boot progress shown inside the finale while the 3D game loads */
+.p-launch__loader {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(420px, 100%);
+  margin-top: 2px;
+}
+
+.p-launch__loader[hidden] {
+  display: none;
+}
+
+.p-launch__loader-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--chalk-muted);
+}
+
+.p-launch__loader-meta span:first-child {
+  color: var(--chalk);
+}
+
+.p-launch__loader-track {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: rgba(236, 230, 216, 0.14);
+}
+
+.p-launch__loader-bar {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--p-lavender), var(--p-jade), var(--p-copper));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 320ms var(--ease-out);
+}
+
+.p-launch__loader.is-error .p-launch__loader-bar {
+  background: var(--p-copper);
+  transform: scaleX(1) !important;
+  opacity: 0.65;
+}
+
+.p-launch__loader.is-error .p-launch__loader-meta span:first-child {
+  color: var(--p-copper);
+}
+
+.p-flow-cta[disabled] {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-launch__loader-bar {
+    transition: none;
+  }
+}
+
 /* Insane Tactical Iris View Transitions (Enter 3D FPS <-> Portfolio Site) */
 html[data-vt-dir="enter"]::view-transition-old(root) {
   animation: vt-breach-out 460ms var(--ease-out) both;

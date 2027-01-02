@@ -12,7 +12,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/syne-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/instrument-serif-400-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
   <a class="skip-link" href="#portfolioLanding">Skip to portfolio &amp; projects</a>
@@ -603,6 +603,13 @@
             <button class="p-flow-cta p-flow-cta--hero" id="landingEnterGameBtn" type="button">Launch interactive building</button>
             <button class="p-flow-cta p-flow-cta--muted" id="landingRerollBtn" type="button">Randomize layout</button>
             <a class="p-flow-cta p-flow-cta--muted" href="#portfolioHero">Back to top</a>
+            <div class="p-launch__loader" id="launchLoader" hidden role="status" aria-live="polite">
+              <div class="p-launch__loader-meta">
+                <span id="launchLoaderLabel">Loading engine</span>
+                <span id="launchLoaderPct">0%</span>
+              </div>
+              <div class="p-launch__loader-track" aria-hidden="true"><span class="p-launch__loader-bar" id="launchLoaderBar"></span></div>
+            </div>
           </div>
         </div>
       </section>
@@ -804,6 +811,8 @@
   <script type="importmap">
     { "imports": { "three": "./vendor/three-esm/three.module.js" } }
   </script>
-  <script type="module" src="vendor/three-esm/boot.js?v=1"></script>
+  <!-- Landing-only scripts: the 3D engine (vendor/three-esm/boot.js) is loaded on launch intent -->
+  <script src="dungeon.js?v=9" defer></script>
+  <script src="landing.js?v=1" defer></script>
 </body>
 </html>

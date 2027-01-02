@@ -98,7 +98,8 @@
     for (const [k, url] of Object.entries(FIELD_FILES)) fetchOne(url, `fld:${k}`);
     for (const [k, url] of Object.entries(VOICE_FILES)) fetchOne(url, `vox:${k}`);
   }
-  prefetchRawAudio();
+  // Field recordings (~1.2 MB across ~40 files) are prefetched on an idle timer once
+  // the visitor is inside the building — never during the landing page or game boot.
 
   function preloadAudioSamples(c) {
     if (samplesLoading || !c) return;
@@ -162,8 +163,15 @@
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    preloadAudioSamples(ctx);
     return ctx;
+  }
+  let warmTimer = 0;
+  function startSamplePrefetch() {
+    warmTimer = 0;
+    if (!enabled) return;
+    prefetchStarted = true;
+    if (ctx) preloadAudioSamples(ctx);
+    else prefetchRawAudio();
   }
 
   function gainAt(c, val, t, endT, exp = true) {
@@ -186,6 +194,8 @@
       } catch (_) {}
       if (enabled) {
         ensureCtx();
+        if (!prefetchStarted) Sound.warmSamples(300);
+        else if (ctx && !samplesLoading) preloadAudioSamples(ctx);
         if (humTarget > 0) Sound.setHum(humTarget);
       } else {
         Sound.stopFlicker();
@@ -198,6 +208,11 @@
     },
     unlock() {
       ensureCtx();
+    },
+    // Called once the player is inside the building so audio downloads never slow the boot.
+    warmSamples(delayMs = 900) {
+      if (warmTimer) return;
+      warmTimer = setTimeout(startSamplePrefetch, Math.max(0, delayMs));
     },
 
     shoot(profile = 'carbine') {

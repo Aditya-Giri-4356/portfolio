@@ -5,7 +5,7 @@
   "description": "Aditya Giri — Blacksite Portfolio FPS (Three.js + WebGL shaders + DDA ray tracing)",
   "scripts": {
     "dev": "python3 -m http.server 4173 --bind 127.0.0.1",
-    "check": "node --check glb.js && node --check audio.js && node --check dungeon.js && node --check world.js && node --check ragdoll.js && node --check app.js && node --check scripts/fetch-sketchfab.mjs",
+    "check": "node --check landing.js && node --check glb.js && node --check audio.js && node --check dungeon.js && node --check world.js && node --check ragdoll.js && node --check app.js && node --check scripts/fetch-sketchfab.mjs",
     "fetch:sketchfab": "node scripts/fetch-sketchfab.mjs"
   },
   "engines": {

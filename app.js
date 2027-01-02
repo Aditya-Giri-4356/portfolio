@@ -13,19 +13,10 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const IS_COARSE = window.matchMedia('(pointer: coarse)').matches;
-  // Phones / small touch screens: the 3D FPS is desktop-first, so we show a
-  // "not optimized for phones yet" notice instead of launching the game.
-  // Override with ?mobile=1 (force notice) or ?desktop=1 (bypass) for testing.
-  const PHONE_QUERY = new URLSearchParams(window.location.search);
-  const PHONE_UA = /Android.+Mobile|iPhone|iPod|Windows Phone|Mobile Safari/i.test(navigator.userAgent || '');
-  const IS_PHONE = !PHONE_QUERY.has('desktop') && !PHONE_QUERY.has('shot') && (
-    PHONE_QUERY.get('mobile') === '1'
-    || PHONE_UA
-    || (IS_COARSE && Math.min(window.screen.width, window.screen.height) <= 900)
-  );
-  let phoneBypass = false;
+  // Phone/motion policy is owned by landing.js so the landing page and the game agree.
+  const ENV = window.BlacksiteEnv || {};
+  const REDUCED = ENV.REDUCED !== undefined ? ENV.REDUCED : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const IS_COARSE = ENV.IS_COARSE !== undefined ? ENV.IS_COARSE : window.matchMedia('(pointer: coarse)').matches;
 
   const els = {
     canvas: $('#scene'),
@@ -95,25 +86,9 @@
     briefingPortfolioBtn: $('#briefingPortfolioBtn'),
     hudPortfolioBtn: $('#hudPortfolioBtn'),
     portfolioLanding: $('#portfolioLanding'),
-    portfolioProgressBar: $('#portfolioProgressBar'),
     portfolioHero: $('#portfolioHero'),
     landingSeed: $('#landingSeed'),
-    starterProjectsList: $('#starterProjectsList'),
-    certificationsList: $('#certificationsList'),
-    starterLinkedInCards: $('#starterLinkedInCards'),
-    controlsStage: $('#controlsStage'),
-    stageCounter: $('#stageCounter'),
-    stageTag: $('#stageTag'),
-    stageCaption: $('#stageCaption'),
-    copyStatusText: $('#copyStatusText'),
-    navEnterGameBtn: $('#navEnterGameBtn'),
-    heroEnterGameBtn: $('#heroEnterGameBtn'),
-    landingEnterGameBtn: $('#landingEnterGameBtn'),
     landingRerollBtn: $('#landingRerollBtn'),
-    phoneNotice: $('#phoneNotice'),
-    phoneLaunchNote: $('#phoneLaunchNote'),
-    phoneNoticeBrowse: $('#phoneNoticeBrowse'),
-    phoneNoticeContinue: $('#phoneNoticeContinue'),
     downOverlay: $('#downOverlay'),
     respawnBtn: $('#respawnBtn'),
     downRerollBtn: $('#downRerollBtn'),
@@ -294,13 +269,27 @@
   const SHOW_PERF = URL_PARAMS.get('perf') === '1';
   const SHOT_PARAM = Number(URL_PARAMS.get('shot') || 0);
 
+  // Adaptive render tiers used by "Auto". Each step trades resolution, ray-traced shader
+  // detail, the planar mirror pass, lights/particles and shadow refresh rate so weaker
+  // integrated GPUs stay smooth. `detail` maps onto the world shader's uDetail thresholds:
+  //   > 0.6 : full RT soft shadows + 2-ray reflections + RT GI
+  //   <= 0.6: single-ray reflections, 9-step shadows, analytic AO (uDetail <= 0.6)
+  //   < 0.35: no RT soft shadows;  <= 0.25: no RT reflections at all
+  const AUTO_TIERS = [
+    { dpr: 1.15, fps: 60, planarOn: true, planarScale: 0.34, detail: 1.0, spill: true, particles: 1.0, shadowEvery: 1 },
+    { dpr: 1.0, fps: 60, planarOn: true, planarScale: 0.28, detail: 0.6, spill: true, particles: 1.0, shadowEvery: 2 },
+    { dpr: 0.82, fps: 60, planarOn: false, planarScale: 0.3, detail: 0.3, spill: false, particles: 0.65, shadowEvery: 5 },
+    { dpr: 0.7, fps: 60, planarOn: false, planarScale: 0.3, detail: 0.2, spill: false, particles: 0.4, shadowEvery: 12 },
+    { dpr: 0.58, fps: 30, planarOn: false, planarScale: 0.3, detail: 0.2, spill: false, particles: 0.3, shadowEvery: 24 }
+  ];
+
   const QUALITY_PROFILES = {
-    low: { label: 'Low', maxDpr: 0.78, fps: 30, spill: false, detail: 0.4 },
-    eco: { label: 'Low', maxDpr: 0.78, fps: 30, spill: false, detail: 0.4 },
-    medium: { label: 'Medium', maxDpr: 1.0, fps: 60, spill: false, detail: 0.85 },
-    auto: { label: 'Auto', maxDpr: IS_COARSE ? 1.0 : 1.15, fps: 60, spill: !IS_COARSE, detail: 1.0 },
-    high: { label: 'High', maxDpr: IS_COARSE ? 1.25 : 1.5, fps: 60, spill: true, detail: 1.0 },
-    ultra: { label: 'Ultra', maxDpr: Math.min(2.0, window.devicePixelRatio || 1.5), fps: 60, spill: true, detail: 1.0 }
+    low: { label: 'Low', tier: 4, maxDpr: 0.62, fps: 30 },
+    eco: { label: 'Low', tier: 3, maxDpr: 0.7, fps: 60 },
+    medium: { label: 'Medium', tier: 1, maxDpr: 1.0, fps: 60 },
+    auto: { label: 'Auto', tier: null, maxDpr: IS_COARSE ? 1.0 : 1.15, fps: 60 },
+    high: { label: 'High', tier: 0, maxDpr: IS_COARSE ? 1.25 : 1.5, fps: 60 },
+    ultra: { label: 'Ultra', tier: 0, maxDpr: Math.min(2.0, window.devicePixelRatio || 1.5), fps: 60 }
   };
   let savedQuality = 'auto';
   try {
@@ -308,11 +297,21 @@
     if (q && QUALITY_PROFILES[q]) savedQuality = q;
   } catch (_) {}
 
+  const DEFAULT_RENDER = {
+    tier: 0, dpr: 1, fps: 60, planarOn: true, planarScale: 0.34, detail: 1.0, spill: true, particles: 1.0, shadowEvery: 1
+  };
+
   const state = {
     webgl: false,
     quality: savedQuality,
+    render: { ...DEFAULT_RENDER },
     effectiveFps: QUALITY_PROFILES[savedQuality].fps,
     effectiveDpr: QUALITY_PROFILES[savedQuality].maxDpr,
+    autoTier: 0,
+    autoStartTier: 0,
+    autoFailed: new Set(),
+    autoUpgradeAfter: 0,
+    gpu: null,
     autoThrottled: false,
     frameCostAvg: 0,
     started: false,
@@ -1483,7 +1482,7 @@
 
   function spawnGreenBloodHit(hx, hy, hz, dx, dy, dz, enemy, lethal) {
     if (!fxGroup || !sharedFx) return;
-    const dropCount = (state.quality === 'eco' || REDUCED) ? (lethal ? 6 : 3) : (lethal ? 20 : 8);
+    const dropCount = (REDUCED || state.render.particles < 0.7) ? (lethal ? 6 : 3) : (lethal ? 20 : 8);
     for (let i = 0; i < dropCount; i++) {
       if (state.bloodDrops.length > 48) {
         const old = state.bloodDrops.shift();
@@ -1571,7 +1570,7 @@
 
   function spawnImpactSparks(x, y, z, color = 0xffc66d, count = 6) {
     if (!fxGroup || !sharedFx || state.sparks.length > 24) return;
-    const n = state.quality === 'eco' || REDUCED ? 2 : count;
+    const n = (REDUCED || state.render.particles < 0.7) ? 2 : count;
     const mat = color === 0xff4d4d || color === 0xff5a36 ? sharedFx.sparkRed :
       typeof color === 'string' ? sharedFx.sparkMint : sharedFx.sparkAmber;
     for (let i = 0; i < n; i++) {
@@ -2402,20 +2401,12 @@
     }
     state.victoryShown = false;
     state._ragEnvSynced = false;
-    // Reset frame-cost & warmup counters so one-time floor generation / GPU uploads never trigger auto-throttle
+    // Reset frame-cost & warmup counters so one-time floor generation / GPU uploads never register as lag
     state.frameCostAvg = 0;
     state._warmupFrames = 45;
     state.frameSamples.length = 0;
-    if (state.autoThrottled) {
-      state.autoThrottled = false;
-      const prof = QUALITY_PROFILES[state.quality] || QUALITY_PROFILES.auto;
-      state.effectiveFps = prof.fps;
-      state.effectiveDpr = Math.min(window.devicePixelRatio || 1, prof.maxDpr);
-      if (renderer) {
-        renderer.setPixelRatio(state.effectiveDpr);
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      }
-    }
+    resetAutoGovernor(performance.now());
+    state._shadowDirty = true;
     els.victoryBanner.hidden = true;
 
     const bld = generateBuilding(seed || state.baseSeed, state.floor || 1);
@@ -2487,22 +2478,185 @@
   /* ------------------------------------------------------------------------
      Three.js Scene Initialization, Light Pooling & Quality Controls
      ------------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------------
+     Render configuration, GPU tier detection & adaptive performance governor
+     ------------------------------------------------------------------------ */
+  function clampTier(tier) {
+    tier = Number(tier);
+    if (!Number.isFinite(tier)) return 0;
+    return Math.max(0, Math.min(AUTO_TIERS.length - 1, Math.round(tier)));
+  }
+
+  function profileRenderConfig(mode, tierOverride) {
+    const prof = QUALITY_PROFILES[mode] || QUALITY_PROFILES.auto;
+    const tier = clampTier(tierOverride !== undefined ? tierOverride : (mode === 'auto' ? state.autoTier : prof.tier));
+    const base = AUTO_TIERS[tier];
+    const dprCap = mode === 'auto' ? base.dpr : prof.maxDpr;
+    return {
+      tier,
+      dpr: Math.min(window.devicePixelRatio || 1, dprCap),
+      fps: mode === 'auto' ? base.fps : prof.fps,
+      planarOn: base.planarOn,
+      planarScale: base.planarScale,
+      detail: REDUCED ? Math.min(base.detail, 0.6) : base.detail,
+      spill: base.spill,
+      particles: base.particles,
+      shadowEvery: base.shadowEvery
+    };
+  }
+
+  // Reads the actual GPU behind the WebGL context so Auto can start at a sensible tier
+  // instead of assuming every laptop has a fast discrete GPU.
+  function detectGpuClass() {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return { cls: 'integrated', name: '' };
+      let name = '';
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) name = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+      if (!name) name = String(gl.getParameter(gl.RENDERER) || '');
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      const low = name.toLowerCase();
+      if (/swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic|warp|offscreen/.test(low)) return { cls: 'software', name };
+      if (/apple m\d|apple gpu|radeon pro|geforce|nvidia|rtx|gtx|quadro|rx \d|navi|arc a\d|titan/.test(low)) return { cls: 'discrete', name };
+      return { cls: 'integrated', name };
+    } catch (_) {
+      return { cls: 'integrated', name: '' };
+    }
+  }
+
+  function initialAutoTier(gpu) {
+    const cores = navigator.hardwareConcurrency || 8;
+    const mem = navigator.deviceMemory || 8;
+    const lowCpu = cores <= 4 || mem <= 4;
+    // ?tier=0..4 forces a starting Auto tier for testing the adaptive ladder.
+    const tierParam = URL_PARAMS.get('tier');
+    if (tierParam !== null && tierParam !== '' && Number.isFinite(Number(tierParam))) return clampTier(Number(tierParam));
+    if (gpu.cls === 'software') return 4;
+    if (gpu.cls === 'integrated') return lowCpu ? 3 : 2;
+    return lowCpu ? 1 : 0;
+  }
+
+  const AUTO_GOV = { lastRaf: 0, vsync: 16.7, ema: 16.7, windowStart: 0, samples: 0, slow: 0, fast: 0, settleUntil: 0 };
+
+  function resetAutoGovernor(now) {
+    const t = now || performance.now();
+    const g = AUTO_GOV;
+    g.lastRaf = 0;
+    g.ema = g.vsync;
+    g.windowStart = t;
+    g.samples = 0;
+    g.slow = 0;
+    g.fast = 0;
+    g.settleUntil = t + 1500;
+  }
+
+  function applyRenderConfig() {
+    const cfg = state.render;
+    state.effectiveDpr = cfg.dpr;
+    state.effectiveFps = cfg.fps;
+    state.autoThrottled = cfg.tier > 0;
+    if (renderer) {
+      renderer.setPixelRatio(cfg.dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (renderer.shadowMap) {
+        // Throttled shadow refresh: keep the shadow map & shader programs intact, just
+        // re-render the depth pass every N frames instead of every single frame.
+        renderer.shadowMap.autoUpdate = cfg.shadowEvery <= 1;
+        if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    if (worldUniforms) worldUniforms.uDetail.value = cfg.detail;
+    state._shadowDirty = true;
+  }
+
+  function setAutoTier(tier, failedTier) {
+    tier = clampTier(tier);
+    if (failedTier !== undefined) state.autoFailed.add(clampTier(failedTier));
+    state.autoTier = tier;
+    state.render = profileRenderConfig('auto', tier);
+    applyRenderConfig();
+    const g = AUTO_GOV;
+    const now = performance.now();
+    g.ema = g.vsync;
+    g.samples = 0;
+    g.slow = 0;
+    g.fast = 0;
+    g.windowStart = now;
+    g.settleUntil = now + 450;
+  }
+
+  // Watches the browser's requestAnimationFrame cadence. When GPU or CPU can't keep up,
+  // the compositor starts skipping vsyncs and the gap between rAF callbacks stretches —
+  // unlike the old CPU-only timer around render(), which never saw GPU-bound lag.
+  function feedAutoCadence(now) {
+    if (state.quality !== 'auto') return;
+    const g = AUTO_GOV;
+    if (state._warmupFrames > 0) { g.lastRaf = now; g.windowStart = now; g.samples = 0; return; }
+    if (!g.lastRaf) { g.lastRaf = now; g.windowStart = now; g.samples = 0; return; }
+    const raw = now - g.lastRaf;
+    g.lastRaf = now;
+    if (raw <= 0 || raw > 200) { g.windowStart = now; g.samples = 0; return; }
+    if (raw < g.vsync + 0.5) g.vsync = g.vsync * 0.82 + raw * 0.18;
+    g.vsync = Math.max(5.5, Math.min(20, g.vsync));
+    g.ema = g.ema * 0.9 + raw * 0.1;
+    g.samples++;
+    if (state.elevatorRide) { g.windowStart = now; g.samples = 0; return; }
+    if (now < g.settleUntil) { g.windowStart = now; g.samples = 0; return; }
+    if (g.samples < 18 || now - g.windowStart < 1000) return;
+    g.windowStart = now;
+    g.samples = 0;
+    const cadence = g.ema / g.vsync;
+    const tier = state.autoTier;
+    if (cadence > 1.28) {
+      g.slow++;
+      g.fast = 0;
+      if (g.slow >= 2 || cadence > 2.05) {
+        if (tier < AUTO_TIERS.length - 1) {
+          const jump = cadence > 3.0 ? 2 : 1;
+          const next = clampTier(tier + jump);
+          setAutoTier(next, tier);
+          if (next > tier + 1) state.autoFailed.add(tier + 1);
+        }
+        g.slow = 0;
+      }
+    } else if (cadence < 1.07) {
+      g.fast++;
+      g.slow = 0;
+      // One step above the detected starting tier may be tried once the device proves it's smooth.
+      const topTier = Math.max(0, state.autoStartTier - 1);
+      if (g.fast >= 5 && tier > topTier && !state.autoFailed.has(tier - 1) && now >= state.autoUpgradeAfter) {
+        setAutoTier(tier - 1);
+        state.autoUpgradeAfter = now + 6000;
+        g.fast = 0;
+      }
+    } else {
+      g.slow = 0;
+      g.fast = 0;
+    }
+  }
+
+  function qualityModeText() {
+    const lab = (QUALITY_PROFILES[state.quality] || QUALITY_PROFILES.auto).label;
+    return state.quality === 'auto' ? `${lab}·T${state.render.tier}` : lab;
+  }
+
   function applyQuality(mode, save = true) {
     if (!QUALITY_PROFILES[mode]) mode = 'auto';
     state.quality = mode;
-    state.autoThrottled = false;
-    const prof = QUALITY_PROFILES[mode];
-    state.effectiveFps = prof.fps;
-    state.effectiveDpr = Math.min(window.devicePixelRatio || 1, prof.maxDpr);
-    state.frameCostAvg = 0;
-    if (renderer) {
-      renderer.setPixelRatio(state.effectiveDpr);
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    }
+    state.autoFailed = new Set();
+    state.autoUpgradeAfter = 0;
+    if (mode === 'auto') state.autoTier = clampTier(state.autoStartTier);
+    state.render = profileRenderConfig(mode);
+    state.autoTier = state.render.tier;
     if (els.qualityBtn && els.qualityLabel) {
       els.qualityBtn.setAttribute('data-mode', mode);
-      els.qualityLabel.textContent = prof.label;
+      els.qualityLabel.textContent = QUALITY_PROFILES[mode].label;
     }
+    applyRenderConfig();
+    resetAutoGovernor(performance.now());
     if (save) {
       try { localStorage.setItem(QUALITY_KEY, mode); } catch (_) {}
     }
@@ -2595,22 +2749,32 @@
 
   function initWebGL() {
     if (!T) return false;
-    const useAA = (window.devicePixelRatio || 1) < 1.5 && !IS_COARSE;
+    // Classify the GPU once, up front: Auto starts lighter on integrated / software renderers
+    // and the adaptive governor takes it from there.
+    const gpu = detectGpuClass();
+    state.gpu = gpu;
+    state.autoStartTier = initialAutoTier(gpu);
+    state.autoTier = state.quality === 'auto' ? state.autoStartTier : (QUALITY_PROFILES[state.quality].tier ?? 0);
+    state.render = profileRenderConfig(state.quality, state.quality === 'auto' ? state.autoStartTier : undefined);
+    const cfg = state.render;
+    // MSAA only on discrete GPUs at 1x pixel density; integrated GPUs spend that fill-rate elsewhere.
+    const useAA = (window.devicePixelRatio || 1) < 1.5 && !IS_COARSE && gpu.cls === 'discrete';
     try {
-      renderer = new T.WebGLRenderer({ canvas: els.canvas, antialias: useAA, powerPreference: 'default' });
+      renderer = new T.WebGLRenderer({ canvas: els.canvas, antialias: useAA, powerPreference: 'high-performance' });
     } catch (_) {
       return false;
     }
 
-    const prof = QUALITY_PROFILES[state.quality];
-    state.effectiveDpr = Math.min(window.devicePixelRatio || 1, prof.maxDpr);
+    state.effectiveDpr = cfg.dpr;
+    state.effectiveFps = cfg.fps;
     renderer.setPixelRatio(state.effectiveDpr);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = 4; // ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.15;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.type = T.PCFShadowMap !== undefined ? T.PCFShadowMap : T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = cfg.shadowEvery <= 1;
 
     scene = new T.Scene();
     scene.background = new T.Color(0x05070c);
@@ -2635,7 +2799,10 @@
 
     dirLight = new T.DirectionalLight(0x9ab4da, 0.62);
     dirLight.castShadow = true;
-    const sRes = (state.quality === 'high' || state.quality === 'ultra') ? 1536 : 1024;
+    // Shadow resolution is fixed up front per quality class (no recompile later):
+    // 512 on integrated/software GPUs, 1024 default, 1536 for manual High/Ultra.
+    const wantHighQ = state.quality === 'high' || state.quality === 'ultra';
+    const sRes = cfg.tier >= 2 ? 512 : (wantHighQ ? 1536 : 1024);
     dirLight.shadow.mapSize.set(sRes, sRes);
     dirLight.shadow.camera.near = 1;
     dirLight.shadow.camera.far = 30;
@@ -2672,6 +2839,14 @@
 
     emergencyLight = new T.PointLight(0xff1e1e, 0, 14.5, 1.55);
     scene.add(emergencyLight);
+
+    // Weaker starting tiers drop 3 of the 7 PBR point lights (the world shaders keep their own
+    // full light uniforms): props, weapons and enemies then evaluate 4 lights instead of 7.
+    if (cfg.tier >= 2) {
+      torchSpillLight.visible = false;
+      corridorPool[1].visible = false;
+      termGlowLight.visible = false;
+    }
 
     fxGroup = new T.Group();
     scene.add(fxGroup);
@@ -2717,18 +2892,18 @@
 
   function renderSceneWithPlanar() {
     if (!renderer || !scene || !camera) return;
+    const cfg = state.render;
     const planarActive = !!(
       worldUniforms &&
       state.world &&
       state.world.setPlanarPass &&
       !REDUCED &&
-      !state.autoThrottled &&
-      state.quality !== 'eco' &&
-      state.quality !== 'low'
+      cfg.planarOn
     );
     if (planarActive) {
-      const pw = Math.max(256, Math.round(window.innerWidth * state.effectiveDpr * 0.38));
-      const ph = Math.max(160, Math.round(window.innerHeight * state.effectiveDpr * 0.38));
+      const ps = cfg.planarScale || 0.34;
+      const pw = Math.max(256, Math.round(window.innerWidth * state.effectiveDpr * ps));
+      const ph = Math.max(160, Math.round(window.innerHeight * state.effectiveDpr * ps));
       if (!planarRT || Math.abs(planarRT.width - pw) > 4 || Math.abs(planarRT.height - ph) > 4) {
         if (planarRT) planarRT.dispose();
         planarRT = new T.WebGLRenderTarget(pw, ph, {
@@ -2771,6 +2946,16 @@
     } else if (worldUniforms) {
       worldUniforms.uHasPlanar.value = 0.0;
     }
+    // Low tiers re-render the shadow depth map every N frames instead of every frame.
+    if (renderer.shadowMap && !renderer.shadowMap.autoUpdate) {
+      state._shadowFrame = (state._shadowFrame || 0) + 1;
+      const every = Math.max(1, cfg.shadowEvery || 1);
+      if (state._shadowFrame >= every || state._shadowDirty) {
+        renderer.shadowMap.needsUpdate = true;
+        state._shadowFrame = 0;
+        state._shadowDirty = false;
+      }
+    }
     renderer.render(scene, camera);
   }
 
@@ -2798,7 +2983,7 @@
         const info = renderer.info;
         els.perfOverlay.textContent =
           `SHOT #${SHOT_PARAM} (FROZEN)\nDRAW ${info.render.calls}  TRIS ${Math.round(info.render.triangles / 1000)}k\n` +
-          `TEX  ${info.memory.textures}  MODE ${QUALITY_PROFILES[state.quality].label}`;
+          `TEX  ${info.memory.textures}  MODE ${qualityModeText()}  ${state.gpu ? state.gpu.cls : ''}`;
       }
     }
     const curW = WEAPONS[p.weaponIdx] || WEAPONS[0];
@@ -2810,8 +2995,7 @@
     updateFlashlight();
     if (worldUniforms) {
       worldUniforms.uTime.value = performance.now() * 0.001;
-      const prof = QUALITY_PROFILES[state.quality] || QUALITY_PROFILES.auto;
-      worldUniforms.uDetail.value = (state.autoThrottled || REDUCED) ? 0.4 : (prof.detail ?? 1.0);
+      worldUniforms.uDetail.value = state.render.detail;
     }
     renderSceneWithPlanar();
   }
@@ -2824,10 +3008,15 @@
     if (!shouldLoopRun()) return;
     rafId = requestAnimationFrame(tick);
 
+    // Measured every animation frame (not just rendered ones) so skipped vsyncs are visible.
+    if (state._warmupFrames > 0) state._warmupFrames--;
+    feedAutoCadence(now);
+
     // Enforce target FPS cap (prevents 120Hz ProMotion screens from running 2x hotter)
     const minInterval = 1000 / state.effectiveFps - 1.2;
     if (now - lastRender < minInterval) return;
     lastRender = now;
+    state._tickCount = (state._tickCount || 0) + 1;
 
     const frameStart = performance.now();
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -3452,19 +3641,14 @@
       worldUniforms.uTime.value = now * 0.001;
       worldUniforms.uMuzzlePos.value.copy(muzzleLight.position);
       worldUniforms.uMuzzleInt.value = muzzleLight.intensity;
-      worldUniforms.uDetail.value = (state.quality === 'eco' || state.autoThrottled || REDUCED) ? 0.4 : 1.0;
+      worldUniforms.uDetail.value = state.render.detail;
     }
     drawMinimap(false);
     renderSceneWithPlanar();
 
     // ?perf=1 telemetry overlay (fps, 1% low, draw calls, triangles, textures)
     const frameMs = performance.now() - frameStart;
-    if (state._warmupFrames > 0) {
-      state._warmupFrames--;
-    } else if (!state.elevatorRide) {
-      const clampedMs = Math.min(frameMs, 28);
-      state.frameCostAvg = state.frameCostAvg ? state.frameCostAvg * 0.94 + clampedMs * 0.06 : clampedMs;
-    }
+    state.frameCostAvg = state.frameCostAvg ? state.frameCostAvg * 0.94 + Math.min(frameMs, 28) * 0.06 : Math.min(frameMs, 28);
     if (SHOW_PERF && els.perfOverlay) {
       els.perfOverlay.hidden = false;
       state.frameSamples.push(1000 / Math.max(4, now - (state._lastTick || (now - 16.6))));
@@ -3480,24 +3664,7 @@
           `FPS  ${avgFps.toFixed(0)}  (1% low ${low1.toFixed(0)})\n` +
           `DRAW ${info.render.calls}  TRIS ${Math.round(info.render.triangles / 1000)}k\n` +
           `TEX  ${info.memory.textures}  GEO ${info.memory.geometries}\n` +
-          `MODE ${QUALITY_PROFILES[state.quality].label}`;
-      }
-    }
-    // Dynamic resolution + shader detail adaptation under sustained load (without locking 60Hz screens to 30 FPS)
-    if (state.quality === 'auto' && state._warmupFrames <= 0) {
-      if (!state.autoThrottled && state.frameCostAvg > 18.0) {
-        state.autoThrottled = true;
-        state.effectiveDpr = Math.min(state.effectiveDpr, 0.85);
-        state.effectiveFps = 60;
-        renderer.setPixelRatio(state.effectiveDpr);
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      } else if (state.autoThrottled && state.frameCostAvg > 0 && state.frameCostAvg < 10.5) {
-        const prof = QUALITY_PROFILES.auto;
-        state.autoThrottled = false;
-        state.effectiveDpr = Math.min(window.devicePixelRatio || 1, prof.maxDpr);
-        state.effectiveFps = prof.fps;
-        renderer.setPixelRatio(state.effectiveDpr);
-        renderer.setSize(window.innerWidth, window.innerHeight);
+          `MODE ${qualityModeText()}  ${state.gpu ? state.gpu.cls : ''}  DPR ${state.effectiveDpr.toFixed(2)}`;
       }
     }
   }
@@ -3509,7 +3676,7 @@
     const dm = state.world.dustMotes;
 
     if (wd) {
-      const activeCount = (state.quality === 'eco' || state.autoThrottled) ? Math.floor(wd.count * 0.45) : wd.count;
+      const activeCount = Math.max(1, Math.floor(wd.count * (state.render.particles || 1)));
       const arr = wd.positions;
       for (let i = 0; i < wd.count; i++) {
         const idx = i * 3;
@@ -3536,11 +3703,16 @@
       wd.attr.needsUpdate = true;
     }
 
-    if (dm && state.quality !== 'eco') {
+    if (dm) {
       const arr = dm.positions;
       const t = now * 0.001;
+      const dmActive = Math.max(1, Math.floor(dm.count * (state.render.particles || 1)));
       for (let i = 0; i < dm.count; i++) {
         const idx = i * 3;
+        if (i >= dmActive) {
+          arr[idx + 1] = -10;
+          continue;
+        }
         const ph = dm.phases[i];
         arr[idx] += Math.sin(t * 0.6 + ph) * 0.18 * dt;
         arr[idx + 1] += Math.cos(t * 0.45 + ph) * 0.08 * dt;
@@ -3606,7 +3778,7 @@
     torchHitLight.position.set(ox + dir.x * placeT, oy + dir.y * placeT, oz + dir.z * placeT);
     torchHitLight.intensity = 7.2;
 
-    const useSpill = QUALITY_PROFILES[state.quality].spill && !state.autoThrottled;
+    const useSpill = state.render.spill && torchSpillLight.visible;
     if (useSpill) {
       const spillT = Math.min(2.3, Math.max(0.35, hitT * 0.55));
       torchSpillLight.position.set(ox + dir.x * spillT, oy + dir.y * spillT, oz + dir.z * spillT);
@@ -3804,154 +3976,8 @@
     });
   }
 
-  function renderPortfolioLanding() {
-    if (els.starterProjectsList) {
-      els.starterProjectsList.innerHTML = PROJECTS.map((p) => {
-        const primaryLink = p.links[0];
-        const topStack = p.stack.slice(0, 3).join(', ');
-        return `
-          <li class="p-proj-row">
-            <div class="p-proj-row__main">
-              <div class="p-proj-row__top">
-                <span class="p-proj-row__dot" style="background:${p.accent}"></span>
-                <span class="p-proj-row__title">${p.name}</span>
-                <span class="p-proj-row__stack">${topStack}</span>
-              </div>
-              <p class="p-proj-row__sub">${p.tagline}</p>
-            </div>
-            <div class="p-proj-row__actions">
-              ${primaryLink ? `<a class="p-flow-cta" href="${primaryLink.href}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}
-              <button class="p-flow-cta p-flow-cta--amber" type="button" data-preview-id="${p.id}">Inspect</button>
-            </div>
-          </li>
-        `;
-      }).join('');
-      els.starterProjectsList.querySelectorAll('[data-preview-id]').forEach((btn) => {
-        btn.addEventListener('click', () => openCase(btn.getAttribute('data-preview-id'), { previewOnly: true }));
-      });
-    }
-
-    document.querySelectorAll('[data-preview-security]').forEach((btn) => {
-      btn.addEventListener('click', () => openCase(btn.getAttribute('data-preview-security'), { previewOnly: true }));
-    });
-
-    if (els.certificationsList && window.Dungeon && window.Dungeon.CERTIFICATIONS) {
-      els.certificationsList.innerHTML = window.Dungeon.CERTIFICATIONS.map((c) => `
-        <li class="p-cert-row">
-          <div class="p-cert-row__main">
-            <div class="p-cert-row__top">
-              <span class="p-cert-row__title">${c.title}</span>
-              <span class="p-cert-row__issuer">${c.issuer}</span>
-            </div>
-            <p class="p-cert-row__meta">${c.date} · Credential ID ${c.credentialId}${c.skills && c.skills.length ? ` · Skills: ${c.skills.join(', ')}` : ''}</p>
-          </div>
-          <div class="p-cert-row__action">
-            ${c.url ? `<a class="p-flow-cta p-flow-cta--amber" href="${c.url}" target="_blank" rel="noopener noreferrer">Show credential</a>` : `<span class="p-cert-row__verified">Verified ID</span>`}
-          </div>
-        </li>
-      `).join('');
-    }
-
-    if (els.starterLinkedInCards && window.Dungeon && window.Dungeon.FLOOR2_DOSSIERS) {
-      els.starterLinkedInCards.innerHTML = window.Dungeon.FLOOR2_DOSSIERS.slice(0, 4).map((d) => {
-        const lk = d.links[0];
-        return `
-          <article class="p-dossier-entry">
-            <div class="p-dossier-entry__head">
-              <span class="p-dossier-entry__title">${d.name}</span>
-              <span class="p-dossier-entry__status">${d.sub}</span>
-            </div>
-            <p>${d.tagline}</p>
-            <div class="p-dossier-entry__foot">
-              <span class="p-proj-row__stack">${d.stack.slice(0, 3).join(', ')}</span>
-              ${lk ? `<a class="p-panel-link" href="${lk.href}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : ''}
-            </div>
-          </article>
-        `;
-      }).join('');
-    }
-
-    // One-by-one control step reveal observer inside scrollable #portfolioLanding
-    const steps = [...document.querySelectorAll('#controlsStepsList .control-step')];
-    if (els.portfolioLanding && steps.length && 'IntersectionObserver' in window) {
-      const obs = new IntersectionObserver((entries) => {
-        let best = null;
-        for (const en of entries) {
-          if (en.isIntersecting && (!best || en.intersectionRatio > best.intersectionRatio)) best = en;
-        }
-        if (best) setActiveControlStep(best.target.dataset.step || '1');
-      }, {
-        root: els.portfolioLanding,
-        rootMargin: '-28% 0px -36% 0px',
-        threshold: [0.15, 0.45, 0.75]
-      });
-      steps.forEach((st) => obs.observe(st));
-    }
-
-    document.querySelectorAll('[data-jump-step]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        Sound.tap();
-        const n = btn.getAttribute('data-jump-step') || '1';
-        setActiveControlStep(n);
-        const target = document.querySelector(`.control-step[data-step="${n}"]`);
-        if (target) target.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
-      });
-    });
-
-    // Scroll progress bar fallback + isolate navbar away when inside dedicated Controls viewports
-    const controlsSec = $('#controlsSection');
-    const syncScrollState = () => {
-      if (!els.portfolioLanding) return;
-      if (els.portfolioProgressBar && (!CSS.supports || !CSS.supports('animation-timeline: scroll()'))) {
-        const max = Math.max(1, els.portfolioLanding.scrollHeight - els.portfolioLanding.clientHeight);
-        const pct = clamp(els.portfolioLanding.scrollTop / max, 0, 1);
-        els.portfolioProgressBar.style.transform = `scaleX(${pct})`;
-      }
-      if (controlsSec) {
-        const r = controlsSec.getBoundingClientRect();
-        const inControls = r.top <= window.innerHeight * 0.28 && r.bottom >= window.innerHeight * 0.55;
-        els.portfolioLanding.classList.toggle('is-in-controls', inControls);
-        if (inControls && els.controlsStage) {
-          els.portfolioLanding.dataset.stepTheme = els.controlsStage.dataset.activeStep || '1';
-        } else {
-          delete els.portfolioLanding.dataset.stepTheme;
-        }
-      }
-    };
-    if (els.portfolioLanding) {
-      els.portfolioLanding.addEventListener('scroll', syncScrollState, { passive: true });
-      syncScrollState();
-    }
-
-    // One-click clipboard contact helpers
-    document.querySelectorAll('[data-copy-text]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        Sound.tap();
-        const text = btn.getAttribute('data-copy-text') || '';
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(text);
-          }
-          if (els.copyStatusText) els.copyStatusText.textContent = `Copied: ${text}`;
-        } catch (_) {
-          if (els.copyStatusText) els.copyStatusText.textContent = text;
-        }
-      });
-    });
-  }
-
-  function openPhoneNotice() {
-    if (!els.phoneNotice) return;
-    Sound.tap();
-    if (!els.phoneNotice.open) els.phoneNotice.showModal();
-    if (els.phoneNoticeBrowse) els.phoneNoticeBrowse.focus({ preventScroll: true });
-  }
-
-  function enterFromPortfolioSite() {
-    if (IS_PHONE && !phoneBypass) {
-      openPhoneNotice();
-      return;
-    }
+  function enterFromLanding() {
+    if (window.BlacksiteEnv && window.BlacksiteEnv.isPhone && window.BlacksiteEnv.isPhone()) return;
     if (!els.portfolioLanding) {
       enterBuilding();
       return;
@@ -4003,17 +4029,33 @@
     wakeLoop();
   }
 
+  function warmDeferredAssets() {
+    if (state.deferredWarmed) return;
+    state.deferredWarmed = true;
+    // Secondary assets load on idle timers after the player is already walking around:
+    // field recordings (~1.2 MB) and the Rapier physics wasm (~4.3 MB).
+    if (Sound.warmSamples) Sound.warmSamples(1400);
+    setTimeout(() => {
+      if (window.RagdollSystem && window.RagdollSystem.init) {
+        Promise.resolve(window.RagdollSystem.init()).catch(() => {});
+      }
+    }, 2400);
+  }
+
   function enterBuilding() {
     Sound.unlock();
     Sound.setHum(1);
     state.started = true;
     state.spawnGrace = Math.max(state.spawnGrace, 1.6);
     els.briefing.classList.add('is-hidden');
+    state._warmupFrames = Math.max(state._warmupFrames || 0, 24);
+    resetAutoGovernor(performance.now());
     if (!state.introPlayed) {
       state.introPlayed = true;
       // Always play the full Chapter 1 Handler + Kestrel analog radio intro on fresh building entry
       showSubtitleQueue(CHAPTERS[0].lines, true);
     }
+    warmDeferredAssets();
     requestLockSafe();
     wakeLoop();
   }
@@ -4021,36 +4063,6 @@
   function bindEvents() {
     if (els.subtitleSkipBtn) els.subtitleSkipBtn.addEventListener('click', () => { Sound.tap(); skipSubtitles(); });
     els.enterBtn.addEventListener('click', enterBuilding);
-    if (els.navEnterGameBtn) els.navEnterGameBtn.addEventListener('click', enterFromPortfolioSite);
-    if (els.heroEnterGameBtn) els.heroEnterGameBtn.addEventListener('click', enterFromPortfolioSite);
-    if (els.landingEnterGameBtn) els.landingEnterGameBtn.addEventListener('click', enterFromPortfolioSite);
-    if (els.phoneNoticeBrowse) {
-      els.phoneNoticeBrowse.addEventListener('click', () => {
-        Sound.tap();
-        if (els.phoneNotice) els.phoneNotice.close();
-        const target = document.getElementById('starterProjects');
-        if (!target) return;
-        // Wait a frame so the dialog's focus-return to the launch button can't yank the scroll back
-        requestAnimationFrame(() => {
-          // 'instant' (not 'auto'): CSS scroll-behavior is smooth here, and a smooth scroll
-          // across the whole landing takes seconds and gets interrupted by focus restoration
-          target.scrollIntoView({ behavior: 'instant', block: 'start' });
-          const heading = document.getElementById('starterProjectsTitle');
-          if (heading) {
-            heading.setAttribute('tabindex', '-1');
-            heading.focus({ preventScroll: true });
-          }
-        });
-      });
-    }
-    if (els.phoneNoticeContinue) {
-      els.phoneNoticeContinue.addEventListener('click', () => {
-        Sound.tap();
-        phoneBypass = true;
-        if (els.phoneNotice) els.phoneNotice.close();
-        enterFromPortfolioSite();
-      });
-    }
     if (els.briefingPortfolioBtn) els.briefingPortfolioBtn.addEventListener('click', returnToPortfolioSite);
     if (els.hudPortfolioBtn) els.hudPortfolioBtn.addEventListener('click', returnToPortfolioSite);
     if (els.landingRerollBtn) els.landingRerollBtn.addEventListener('click', () => { Sound.tap(); buildNewSector(); });
@@ -4324,16 +4336,21 @@
   }
 
   function init() {
-    if (IS_PHONE) document.documentElement.classList.add('is-phone-device');
     refreshSoundUI();
-    renderPortfolioLanding();
     bindEvents();
     if (SHOT_PARAM >= 1 && SHOT_PARAM <= 6 && els.portfolioLanding) {
       els.portfolioLanding.classList.add('is-entered');
     }
+    // Adopt the floorplan seed that the landing page rolled (keeps the FL1 label in sync).
+    const envSeed = Number(window.BlacksiteEnv && window.BlacksiteEnv.landingSeed);
+    if (Number.isFinite(envSeed) && envSeed > 0) state.baseSeed = envSeed;
+
     state.webgl = initWebGL();
     applyQuality(state.quality, false);
     buildNewSector();
+    if (SHOT_PARAM >= 1 && SHOT_PARAM <= 6) {
+      renderOnce();
+    }
 
     if (!state.webgl) {
       els.briefingStatus.textContent = 'WebGL unavailable — directory mode';
@@ -4342,6 +4359,31 @@
     }
 
     renderOnce();
+  }
+
+  // Public API consumed by landing.js once the engine has finished booting.
+  window.BlacksiteGame = {
+    isLoaded: true,
+    enterFromLanding,
+    buildNewSector,
+    setLaunchSeed(seed) {
+      const n = Number(seed);
+      if (!Number.isFinite(n) || n <= 0) return;
+      if (n === state.baseSeed) return;
+      state.baseSeed = n;
+      if (state.webgl) buildNewSector(n, state.floor || 1);
+      else if (els.landingSeed) els.landingSeed.textContent = `FL1 #${n.toString(16).toUpperCase().padStart(4, '0')}`;
+    }
+  };
+  if (SHOW_PERF) {
+    window.__blacksiteDebug = {
+      state,
+      applyQuality,
+      setAutoTier,
+      resetAutoGovernor,
+      enterFromLanding,
+      buildNewSector
+    };
   }
 
   init();

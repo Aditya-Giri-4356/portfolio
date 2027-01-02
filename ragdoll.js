@@ -9,7 +9,23 @@
      optional THREE.SkinnedMesh bones into parent local space), and manages a
      FIFO pool capped at 8 active ragdolls with 6-second TTL cleanup.
    ========================================================================== */
-import RAPIER from './vendor/rapier.mjs';
+// Rapier (~4.3 MB wasm+js) is loaded lazily the first time ragdolls are needed,
+// so it never competes with the game's boot payload.
+let RAPIER = null;
+let rapierPromise = null;
+function loadRapier() {
+  if (rapierPromise) return rapierPromise;
+  rapierPromise = import('./vendor/rapier.mjs')
+    .then((mod) => {
+      RAPIER = mod.default || mod;
+      return RAPIER;
+    })
+    .catch((err) => {
+      rapierPromise = null;
+      throw err;
+    });
+  return rapierPromise;
+}
 
 const FIXED_DT = 1 / 60;
 const MAX_RAGDOLLS = 8;
@@ -88,7 +104,8 @@ function createRagdollSystem() {
 
   function init() {
     if (initPromise) return initPromise;
-    initPromise = RAPIER.init()
+    initPromise = loadRapier()
+      .then((R) => R.init())
       .then(() => {
         world = new RAPIER.World({ x: 0.0, y: -9.81, z: 0.0 });
         ready = true;
@@ -97,6 +114,7 @@ function createRagdollSystem() {
       })
       .catch((err) => {
         console.warn('Rapier ragdoll initialization failed:', err);
+        initPromise = null;
         return false;
       });
     return initPromise;
@@ -474,6 +492,7 @@ function createRagdollSystem() {
 }
 
 const ragdollSystem = createRagdollSystem();
-ragdollSystem.init();
+// app.js calls window.RagdollSystem.init() once the visitor is inside the building
+// (idle preload) or on the first ragdoll request.
 window.RagdollSystem = ragdollSystem;
 export default ragdollSystem;
