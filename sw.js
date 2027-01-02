@@ -5,7 +5,7 @@
    are versioned (?v=N), which makes cache-first safe; HTML stays network-first
    so new deploys are picked up immediately.
    ========================================================================== */
-const CACHE = 'blacksite-static-v1';
+const CACHE = 'blacksite-static-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

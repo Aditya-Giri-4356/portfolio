@@ -2210,6 +2210,7 @@
 
     // High-angle soft directional architectural skylight/vent ray shadow
     float calcDirectionalShadow(vec3 wp, vec3 N) {
+      if (uDetail < 0.35) return 1.0;
       vec3 sunDir = normalize(vec3(0.32, 0.92, 0.24));
       float tHit;
       vec3 hPos;
@@ -2220,61 +2221,21 @@
       return 1.0;
     }
 
-    // Ray-traced hemisphere Ambient Occlusion + 1-Bounce Diffuse Global Illumination
+    // Analytic hemisphere Ambient Occlusion (no ray marching). The previous 3-ray diffuse GI
+    // loop was one of the costliest parts of every surface shader; the corner/ceiling AO term
+    // preserves the concrete shading response at a fraction of the per-pixel cost.
     void calcRTIndirect(vec3 wp, vec3 N, out float rtAO, out vec3 rtGI) {
-      if (uDetail <= 0.6) {
-        float off = 0.68;
-        float nWalls =
-          isWallAt(wp.xz + vec2(off, 0.0)) +
-          isWallAt(wp.xz - vec2(off, 0.0)) +
-          isWallAt(wp.xz + vec2(0.0, off)) +
-          isWallAt(wp.xz - vec2(0.0, off));
-        float cornerAO = 1.0 - clamp(nWalls * 0.14, 0.0, 0.52);
-        float baseAO = mix(1.0 - clamp(nWalls * 0.12, 0.0, 0.42), 1.0, smoothstep(0.0, 0.72, wp.y));
-        float ceilAO = mix(0.68, 1.0, smoothstep(uGridMetric.y, uGridMetric.y - 0.65, wp.y));
-        rtAO = cornerAO * baseAO * ceilAO;
-        rtGI = vec3(0.0);
-        return;
-      }
-
-      vec3 up = abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-      vec3 T = normalize(cross(up, N));
-      vec3 B = cross(N, T);
-      float jit = interleavedGradientNoise(gl_FragCoord.xy) * 6.28318;
-
-      float aoSum = 0.0;
-      vec3 giSum = vec3(0.0);
-
-      for (int k = 0; k < 3; k++) {
-        float ang = jit + float(k) * 2.094395;
-        float cosTheta = 0.42 + 0.22 * float(k);
-        float sinTheta = sqrt(max(0.0, 1.0 - cosTheta * cosTheta));
-        vec3 rayDir = normalize(T * (cos(ang) * sinTheta) + B * (sin(ang) * sinTheta) + N * cosTheta);
-
-        float tHit;
-        vec3 hPos;
-        vec3 hN;
-        vec4 hCell;
-        int hit = rtTrace(wp + N * 0.05, rayDir, 6.8, 6, tHit, hPos, hN, hCell);
-        if (hit == 1 || hit == 4) {
-          aoSum += smoothstep(0.25, 2.8, tHit);
-        } else {
-          aoSum += 1.0;
-        }
-        if (hit != 0) {
-          giSum += evalRTHitRadiance(hit, hPos, hN, hCell) / (1.0 + 0.14 * tHit * tHit);
-        }
-      }
-
-      rtAO = clamp(aoSum / 3.0, 0.18, 1.0);
-      rtGI = (giSum / 3.0) * 0.46;
-    }
-
-    float calcGridAO(vec3 wp) {
-      float rtAO;
-      vec3 rtGI;
-      calcRTIndirect(wp, vec3(0.0, 1.0, 0.0), rtAO, rtGI);
-      return rtAO;
+      float off = 0.68;
+      float nWalls =
+        isWallAt(wp.xz + vec2(off, 0.0)) +
+        isWallAt(wp.xz - vec2(off, 0.0)) +
+        isWallAt(wp.xz + vec2(0.0, off)) +
+        isWallAt(wp.xz - vec2(0.0, off));
+      float cornerAO = 1.0 - clamp(nWalls * 0.14, 0.0, 0.52);
+      float baseAO = mix(1.0 - clamp(nWalls * 0.12, 0.0, 0.42), 1.0, smoothstep(0.0, 0.72, wp.y));
+      float ceilAO = mix(0.68, 1.0, smoothstep(uGridMetric.y, uGridMetric.y - 0.65, wp.y));
+      rtAO = cornerAO * baseAO * ceilAO;
+      rtGI = vec3(0.0);
     }
 
     // Cook-Torrance GGX Microfacet PBR helpers
@@ -2821,7 +2782,7 @@
           vec3 albedo = texCol * macroVar * mix(1.0, 0.54, wetness);
           float roughness = mix(roughSample, 0.16, wetness);
           float metalness = mix(metalSample, 0.05, wetness);
-          float ao = calcGridAO(vWorldPos);
+          float ao = 1.0;
           vec3 causticBounce = vec3(0.12, 0.22, 0.28) * caust * 0.12 * (uTorchOn * 0.7 + uCorridorInt1 * 0.3);
 
           vec3 col = evalAllLights(vWorldPos, N, albedo, roughness, metalness, ao, wetness * 0.20, mix(0.65, 1.25, wetness), causticBounce);
@@ -2880,7 +2841,7 @@
           float fresnel = 0.024 + 0.976 * pow(1.0 - ndv, 4.0);
           vec3 baseCol = mix(vec3(0.06, 0.62, 0.14), smp.rgb, clamp(smp.a * 1.2, 0.0, 1.0));
           vec3 deepPigment = mix(baseCol, vec3(0.015, 0.18, 0.036), depth * 0.55);
-          float ao = calcGridAO(vWorldPos);
+          float ao = 1.0;
           // Wet glossy Fresnel sheen from flashlight & corridor fixtures + full ray-traced shadows!
           vec3 sheen = (vec3(0.9, 1.0, 0.92) * uTorchOn * 0.20 + uCorridorCol1 * uCorridorInt1 * 0.10 + vec3(1.0, 0.1, 0.1) * uEmergencyInt * 0.10) * fresnel;
           vec3 col = evalAllLights(vWorldPos, N, deepPigment, 0.045, 0.05, ao, 0.48, 1.95, sheen);
@@ -2911,7 +2872,7 @@
           float damp = smoothstep(0.5, 0.78, fbm2(vWorldPos.xz * 0.3));
           vec3 albedo = mix(vec3(0.14, 0.16, 0.19), vec3(0.05, 0.06, 0.08), seam);
           albedo *= mix(1.0, 0.65, damp);
-          float ao = calcGridAO(vWorldPos) * (1.0 - seam * 0.35);
+          float ao = 1.0 - seam * 0.35;
           vec3 col = evalAllLights(vWorldPos, vec3(0.0, -1.0, 0.0), albedo, mix(0.80, 0.26, damp), 0.12, ao, 0.0, 0.65, vec3(0.0));
           gl_FragColor = vec4(col, 1.0);
         }

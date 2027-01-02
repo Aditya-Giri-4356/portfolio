@@ -2492,9 +2492,13 @@
     const tier = clampTier(tierOverride !== undefined ? tierOverride : (mode === 'auto' ? state.autoTier : prof.tier));
     const base = AUTO_TIERS[tier];
     const dprCap = mode === 'auto' ? base.dpr : prof.maxDpr;
+    // Cap the rendered pixel count at 1920x1080 CSS pixels so 1440p/4K windows don't
+    // multiply fragment-shader cost (all the ray marching is per-pixel).
+    const cssPixels = Math.max(1, window.innerWidth * window.innerHeight);
+    const pixelCap = Math.sqrt((1920 * 1080) / cssPixels);
     return {
       tier,
-      dpr: Math.min(window.devicePixelRatio || 1, dprCap),
+      dpr: Math.min(window.devicePixelRatio || 1, dprCap, pixelCap),
       fps: mode === 'auto' ? base.fps : prof.fps,
       planarOn: base.planarOn,
       planarScale: base.planarScale,
@@ -2535,8 +2539,10 @@
     const tierParam = URL_PARAMS.get('tier');
     if (tierParam !== null && tierParam !== '' && Number.isFinite(Number(tierParam))) return clampTier(Number(tierParam));
     if (gpu.cls === 'software') return 4;
-    if (gpu.cls === 'integrated') return lowCpu ? 3 : 2;
-    return lowCpu ? 1 : 0;
+    // Start conservative (tier 2 or 3) even on fast discrete GPUs: a weak "NVIDIA" laptop
+    // iGPU/dGPU no longer starts on maximum, and the governor climbs to tier 0 when smooth.
+    if (gpu.cls === 'integrated' || lowCpu) return 3;
+    return 2;
   }
 
   const AUTO_GOV = { lastRaf: 0, vsync: 16.7, ema: 16.7, windowStart: 0, samples: 0, slow: 0, fast: 0, settleUntil: 0 };
@@ -2625,8 +2631,8 @@
     } else if (cadence < 1.07) {
       g.fast++;
       g.slow = 0;
-      // One step above the detected starting tier may be tried once the device proves it's smooth.
-      const topTier = Math.max(0, state.autoStartTier - 1);
+      // Fast machines can climb all the way back to tier 0 once they prove they're smooth.
+      const topTier = 0;
       if (g.fast >= 5 && tier > topTier && !state.autoFailed.has(tier - 1) && now >= state.autoUpgradeAfter) {
         setAutoTier(tier - 1);
         state.autoUpgradeAfter = now + 6000;
@@ -2855,8 +2861,9 @@
       if (!renderer || !camera) return;
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(state.effectiveDpr);
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      // Recompute the pixel-count cap for the new window size before re-applying DPR.
+      state.render = profileRenderConfig(state.quality, state.quality === 'auto' ? state.autoTier : undefined);
+      applyRenderConfig();
       renderOnce();
     }, { passive: true });
 
@@ -2886,6 +2893,7 @@
     if (!rafId) {
       lastTime = performance.now();
       lastRender = lastTime;
+      nextFrame = 0;
       rafId = requestAnimationFrame(tick);
     }
   }
@@ -3002,6 +3010,10 @@
 
   let lastTime = performance.now();
   let lastRender = lastTime;
+  // Anchored frame-cap schedule. Using `lastRender = now` skipped a whole vsync on high-refresh
+  // displays (144 Hz rendered every 3rd frame = 48 fps; 75 Hz every 2nd = 37.5 fps). Advancing
+  // a fixed schedule lets 60 fps land as a 2/3-rAF mix averaging exactly 60 fps.
+  let nextFrame = 0;
 
   function tick(now) {
     rafId = 0;
@@ -3012,9 +3024,11 @@
     if (state._warmupFrames > 0) state._warmupFrames--;
     feedAutoCadence(now);
 
-    // Enforce target FPS cap (prevents 120Hz ProMotion screens from running 2x hotter)
-    const minInterval = 1000 / state.effectiveFps - 1.2;
-    if (now - lastRender < minInterval) return;
+    // Enforce target FPS cap (prevents high-refresh screens from running 2x hotter)
+    const interval = 1000 / state.effectiveFps;
+    if (nextFrame === 0) nextFrame = now;
+    if (now < nextFrame - 1.2) return;
+    nextFrame = Math.max(nextFrame + interval, now);
     lastRender = now;
     state._tickCount = (state._tickCount || 0) + 1;
 
@@ -3567,6 +3581,7 @@
           buildNewSector(state.baseSeed, nextFl, true);
           lastTime = performance.now();
           lastRender = lastTime;
+          nextFrame = 0;
           if (state.world && state.world.elevator) {
             p.x = state.world.elevator.x + 0.72;
             p.z = state.world.elevator.z;
