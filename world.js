@@ -4120,7 +4120,7 @@
       }
 
       // Automatically dress the lobby & ranges with downloaded Sketchfab CC0/CC-BY models (if present in manifest)
-      fetch('src/assets/manifest.json?v=2', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((mf) => {
+      fetch('src/assets/manifest.json?v=2').then((r) => (r.ok ? r.json() : null)).then((mf) => {
         if (!mf || !Array.isArray(mf.assets)) return;
         const sfById = new Map(mf.assets.filter((a) => a.downloaded && a.source === 'Sketchfab' && a.file).map((a) => [a.id, a.file]));
         if (sfById.has('sf-sandbag')) {

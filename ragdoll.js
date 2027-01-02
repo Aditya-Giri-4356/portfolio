@@ -1,40 +1,23 @@
 /* ==========================================================================
-   Articulated Enemy Ragdoll Physics Module (@dimforge/rapier3d-compat)
-   - Self-hosted zero-bundler ES module (`./vendor/rapier.mjs`).
+   Articulated Enemy Ragdoll Physics Module (self-contained, zero downloads)
+   - No external physics engine/wasm: a compact 11-particle Verlet solver with
+     distance constraints approximates the capsule rig locally, so killing an
+     enemy never triggers a multi-megabyte download or WASM compile mid-fight.
    - Leaves alive enemy movement, AI, and AnimationMixer untouched.
    - On lethal hit: stops mixer/controller, spawns an 11-segment capsule rig
-     connected by spherical (neck/shoulders/hips/spine) and limited revolute
-     (elbows/knees) joints, prevents self-collision via bitmasks, applies
-     directional knockback via applyImpulseAtPoint, syncs visual meshes (and
-     optional THREE.SkinnedMesh bones into parent local space), and manages a
-     FIFO pool capped at 8 active ragdolls with 6-second TTL cleanup.
+     connected by distance constraints, applies directional knockback,
+     collides with the floor and building wall grid, and manages a FIFO pool
+     capped at 8 active ragdolls with 12-second TTL cleanup.
    ========================================================================== */
-// Rapier (~4.3 MB wasm+js) is loaded lazily the first time ragdolls are needed,
-// so it never competes with the game's boot payload.
-let RAPIER = null;
-let rapierPromise = null;
-function loadRapier() {
-  if (rapierPromise) return rapierPromise;
-  rapierPromise = import('./vendor/rapier.mjs')
-    .then((mod) => {
-      RAPIER = mod.default || mod;
-      return RAPIER;
-    })
-    .catch((err) => {
-      rapierPromise = null;
-      throw err;
-    });
-  return rapierPromise;
-}
-
 const FIXED_DT = 1 / 60;
 const MAX_RAGDOLLS = 8;
 const LIFETIME_SEC = 12.0;
 const FADE_SEC = 1.1;
+const GRAVITY = -9.81;
+const SOLVER_ITERS = 5;
+const AIR_DAMP = 0.992;
 
-// Collision group bitmasks: (membership << 16) | filter
-// Static environment (0x0001) collides with all groups (0xFFFF).
-// Ragdoll limbs (0x0002) collide ONLY with static environment (0x0001) — zero self/inter-limb collision.
+// Legacy group ids kept on the public API for backwards compatibility
 const packGroups = (membership, filter) => ((membership & 0xffff) << 16) | (filter & 0xffff);
 const ENV_GROUP = packGroups(0x0001, 0xffff);
 const RAGDOLL_GROUP = packGroups(0x0002, 0x0001);
@@ -54,45 +37,197 @@ const SEGMENTS = [
   { key: 'rLowerLeg', localPos: [0.11, 0.27, 0],  halfH: 0.16, radius: 0.070, color: 0x1d2126, mass: 5.2 }
 ];
 
-// Articulated joint topology: spherical for spine/neck/shoulders/hips, limited revolute for elbows/knees
+// Articulated joint topology (same skeleton as before, expressed as center-distance links)
 const JOINTS = [
-  // Spine & Neck (spherical)
-  { type: 'spherical', a: 'pelvis', b: 'torso', anchorA: [0, 0.12, 0], anchorB: [0, -0.20, 0] },
-  { type: 'spherical', a: 'torso',  b: 'head',  anchorA: [0, 0.24, 0], anchorB: [0, -0.14, -0.02] },
-  // Shoulders (spherical)
-  { type: 'spherical', a: 'torso', b: 'lUpperArm', anchorA: [-0.21, 0.17, 0], anchorB: [0.04, 0.12, 0] },
-  { type: 'spherical', a: 'torso', b: 'rUpperArm', anchorA: [0.21, 0.17, 0],  anchorB: [-0.04, 0.12, 0] },
-  // Elbows (revolute with angular limits preventing hyper-extension)
-  { type: 'revolute', a: 'lUpperArm', b: 'lLowerArm', anchorA: [0, -0.15, 0], anchorB: [0, 0.14, 0], axis: [1, 0, 0], limits: [-2.35, -0.05] },
-  { type: 'revolute', a: 'rUpperArm', b: 'rLowerArm', anchorA: [0, -0.15, 0], anchorB: [0, 0.14, 0], axis: [1, 0, 0], limits: [-2.35, -0.05] },
-  // Hips (spherical)
-  { type: 'spherical', a: 'pelvis', b: 'lUpperLeg', anchorA: [-0.11, -0.08, 0], anchorB: [0, 0.19, 0] },
-  { type: 'spherical', a: 'pelvis', b: 'rUpperLeg', anchorA: [0.11, -0.08, 0],  anchorB: [0, 0.19, 0] },
-  // Knees (revolute with angular limits preventing backward hyper-extension)
-  { type: 'revolute', a: 'lUpperLeg', b: 'lLowerLeg', anchorA: [0, -0.20, 0], anchorB: [0, 0.18, 0], axis: [1, 0, 0], limits: [0.05, 2.35] },
-  { type: 'revolute', a: 'rUpperLeg', b: 'rLowerLeg', anchorA: [0, -0.20, 0], anchorB: [0, 0.18, 0], axis: [1, 0, 0], limits: [0.05, 2.35] }
+  { type: 'spherical', a: 'pelvis', b: 'torso' },
+  { type: 'spherical', a: 'torso',  b: 'head' },
+  { type: 'spherical', a: 'torso', b: 'lUpperArm' },
+  { type: 'spherical', a: 'torso', b: 'rUpperArm' },
+  { type: 'revolute', a: 'lUpperArm', b: 'lLowerArm' },
+  { type: 'revolute', a: 'rUpperArm', b: 'rLowerArm' },
+  { type: 'spherical', a: 'pelvis', b: 'lUpperLeg' },
+  { type: 'spherical', a: 'pelvis', b: 'rUpperLeg' },
+  { type: 'revolute', a: 'lUpperLeg', b: 'lLowerLeg' },
+  { type: 'revolute', a: 'rUpperLeg', b: 'rLowerLeg' }
 ];
 
-// Optional bone name matchers when syncing a THREE.SkinnedMesh skeleton directly
-const BONE_NAME_MAP = {
-  pelvis:    /hips|pelvis/i,
-  torso:     /spine|chest|torso/i,
-  head:      /head/i,
-  lUpperArm: /left.*upperarm|left.*arm$|shoulder.*l/i,
-  lLowerArm: /left.*forearm|left.*lowerarm|elbow.*l/i,
-  rUpperArm: /right.*upperarm|right.*arm$|shoulder.*r/i,
-  rLowerArm: /right.*forearm|right.*lowerarm|elbow.*r/i,
-  lUpperLeg: /left.*upleg|left.*thigh|hip.*l/i,
-  lLowerLeg: /left.*leg$|left.*shin|calf.*l/i,
-  rUpperLeg: /right.*upleg|right.*thigh|hip.*r/i,
-  rLowerLeg: /right.*leg$|right.*shin|calf.*r/i
+// Extra distance braces that keep the corpse from folding into a ball
+const EXTRA_CONSTRAINTS = [
+  { a: 'lUpperArm', b: 'rUpperArm', stiff: 0.95 }, // shoulder width
+  { a: 'lUpperLeg', b: 'rUpperLeg', stiff: 0.95 }, // hip width
+  { a: 'pelvis', b: 'head', stiff: 0.5 },          // spine stiffness
+  { a: 'torso', b: 'lUpperLeg', stiff: 0.32 },     // waist
+  { a: 'torso', b: 'rUpperLeg', stiff: 0.32 }
+];
+
+// Which two particles define each capsule's long axis (also keeps head band facing enemy yaw)
+const ORIENT_PAIRS = {
+  pelvis: ['pelvis', 'torso'],
+  torso: ['pelvis', 'head'],
+  head: ['torso', 'head'],
+  lUpperArm: ['lUpperArm', 'lLowerArm'],
+  lLowerArm: ['lUpperArm', 'lLowerArm'],
+  rUpperArm: ['rUpperArm', 'rLowerArm'],
+  rLowerArm: ['rUpperArm', 'rLowerArm'],
+  lUpperLeg: ['lUpperLeg', 'lLowerLeg'],
+  lLowerLeg: ['lUpperLeg', 'lLowerLeg'],
+  rUpperLeg: ['rUpperLeg', 'rLowerLeg'],
+  rLowerLeg: ['rUpperLeg', 'rLowerLeg']
 };
 
+const SEG_LOCAL = Object.create(null);
+for (const seg of SEGMENTS) SEG_LOCAL[seg.key] = seg.localPos;
+
+// Scratch vectors shared across all ragdolls (avoid per-frame allocations)
+let _vx = null;
+let _vy = null;
+let _vz = null;
+let _basis = null;
+
+function ensureTemps(T) {
+  if (_vx) return;
+  _vx = new T.Vector3();
+  _vy = new T.Vector3();
+  _vz = new T.Vector3();
+  _basis = new T.Matrix4();
+}
+
+function orientPart(rag, part) {
+  const pair = ORIENT_PAIRS[part.key];
+  if (!pair) return;
+  const a = rag.byKey[pair[0]];
+  const b = rag.byKey[pair[1]];
+  if (!a || !b) return;
+  let dx = b.pos.x - a.pos.x;
+  let dy = b.pos.y - a.pos.y;
+  let dz = b.pos.z - a.pos.z;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-4) return;
+  const inv = 1 / len;
+  dx *= inv; dy *= inv; dz *= inv;
+
+  // Forward hint from the enemy's facing keeps capsule twist / head band stable
+  const hx = rag.sinY;
+  const hz = rag.cosY;
+  // X = normalize(Y × hint) where hint = (hx, 0, hz)
+  let xx = dy * hz;
+  let xy = dz * hx - dx * hz;
+  let xz = -dy * hx;
+  const xlen = Math.hypot(xx, xy, xz);
+  if (xlen < 1e-3) {
+    xx = 1; xy = 0; xz = 0;
+  } else {
+    const xi = 1 / xlen;
+    xx *= xi; xy *= xi; xz *= xi;
+  }
+  // Z = X × Y
+  const zx = xy * dz - xz * dy;
+  const zy = xz * dx - xx * dz;
+  const zz = xx * dy - xy * dx;
+  _vx.set(xx, xy, xz);
+  _vy.set(dx, dy, dz);
+  _vz.set(zx, zy, zz);
+  _basis.makeBasis(_vx, _vy, _vz);
+  part.mesh.quaternion.setFromRotationMatrix(_basis);
+}
+
+function collidePart(bld, part) {
+  const p = part.pos;
+  const pv = part.prev;
+  const r = part.radius;
+
+  // Floor slab (top face flush at y = 0)
+  const minY = part.minY;
+  if (p.y < minY) {
+    const oldVy = p.y - pv.y; // negative while falling
+    p.y = minY;
+    pv.x = p.x - (p.x - pv.x) * 0.7;
+    pv.z = p.z - (p.z - pv.z) * 0.7;
+    pv.y = minY + oldVy * 0.12; // tiny bounce
+  }
+
+  // Building walls from the active floorplan grid (zero extra colliders to build)
+  if (!bld || !bld.grid || !bld.CELL) return;
+  const cols = bld.COLS || 27;
+  const rows = bld.ROWS || 27;
+  const cell = bld.CELL;
+  const half = cell * 0.5;
+  const ox = (cols - 1) * 0.5;
+  const oz = (rows - 1) * 0.5;
+
+  // Outer bounds
+  const minX = (-ox - 0.5) * cell + r;
+  const maxX = (ox + 0.5) * cell - r;
+  const minZ = (-oz - 0.5) * cell + r;
+  const maxZ = (oz + 0.5) * cell - r;
+  if (p.x < minX) { p.x = minX; pv.x = p.x; }
+  else if (p.x > maxX) { p.x = maxX; pv.x = p.x; }
+  if (p.z < minZ) { p.z = minZ; pv.z = p.z; }
+  else if (p.z > maxZ) { p.z = maxZ; pv.z = p.z; }
+
+  const cc = Math.floor(p.x / cell + ox + 0.5);
+  const rr = Math.floor(p.z / cell + oz + 0.5);
+  if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) return;
+  const row = bld.grid[rr];
+  if (!row || row[cc] !== bld.WALL) return;
+
+  // Inside a wall cell: push out through the nearest face
+  const cx = (cc - ox) * cell;
+  const cz = (rr - oz) * cell;
+  const dx = p.x - cx;
+  const dz = p.z - cz;
+  const penX = half - Math.abs(dx);
+  const penZ = half - Math.abs(dz);
+  if (penX < penZ) {
+    const sx = dx >= 0 ? 1 : -1;
+    p.x = cx + sx * (half + r);
+    pv.x = p.x;
+  } else {
+    const sz = dz >= 0 ? 1 : -1;
+    p.z = cz + sz * (half + r);
+    pv.z = p.z;
+  }
+}
+
+function stepRagdoll(rag, bld, dt) {
+  const dt2 = dt * dt;
+  const parts = rag.parts;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i].pos;
+    const pv = parts[i].prev;
+    const vx = (p.x - pv.x) * AIR_DAMP;
+    const vy = (p.y - pv.y) * AIR_DAMP;
+    const vz = (p.z - pv.z) * AIR_DAMP;
+    pv.x = p.x; pv.y = p.y; pv.z = p.z;
+    p.x += vx;
+    p.y += vy + GRAVITY * dt2;
+    p.z += vz;
+  }
+
+  const cons = rag.constraints;
+  for (let it = 0; it < SOLVER_ITERS; it++) {
+    for (let i = 0; i < cons.length; i++) {
+      const c = cons[i];
+      const a = c.a.pos;
+      const b = c.b.pos;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dz = b.z - a.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < 1e-8) continue;
+      const d = Math.sqrt(d2);
+      const diff = ((d - c.rest) / d) * c.stiff;
+      const wa = c.a.invMass / (c.a.invMass + c.b.invMass);
+      const wb = 1 - wa;
+      a.x += dx * diff * wa; a.y += dy * diff * wa; a.z += dz * diff * wa;
+      b.x -= dx * diff * wb; b.y -= dy * diff * wb; b.z -= dz * diff * wb;
+    }
+  }
+
+  for (let i = 0; i < parts.length; i++) collidePart(bld, parts[i]);
+}
+
 function createRagdollSystem() {
-  let ready = false;
-  let initPromise = null;
-  let world = null;
-  let staticBodies = [];
   let accumulator = 0;
   let currentBld = null;
   let currentSceneGroup = null;
@@ -102,95 +237,26 @@ function createRagdollSystem() {
     return window.THREE || null;
   }
 
+  // No external engine to load: the local solver is always available.
   function init() {
-    if (initPromise) return initPromise;
-    initPromise = loadRapier()
-      .then((R) => R.init())
-      .then(() => {
-        world = new RAPIER.World({ x: 0.0, y: -9.81, z: 0.0 });
-        ready = true;
-        if (currentBld) rebuildEnvironment(currentBld);
-        return true;
-      })
-      .catch((err) => {
-        console.warn('Rapier ragdoll initialization failed:', err);
-        initPromise = null;
-        return false;
-      });
-    return initPromise;
-  }
-
-  function clearStaticBodies() {
-    if (!world) return;
-    for (const b of staticBodies) {
-      try { world.removeRigidBody(b); } catch (_) {}
-    }
-    staticBodies = [];
+    return Promise.resolve(true);
   }
 
   function rebuildEnvironment(bld) {
     currentBld = bld;
-    if (!ready || !world || !bld) return;
-    clearStaticBodies();
-
-    // Static floor slab (top face flush at y = 0; 1.0m thick so fast falling limbs never tunnel)
-    const cols = bld.COLS || bld.cols || 27;
-    const rows = bld.ROWS || bld.rows || 27;
-    const spanX = cols * bld.CELL;
-    const spanZ = rows * bld.CELL;
-    const floorBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
-    const floorCol = RAPIER.ColliderDesc.cuboid(spanX * 0.7, 0.5, spanZ * 0.7)
-      .setCollisionGroups(ENV_GROUP)
-      .setFriction(0.88)
-      .setRestitution(0.04);
-    world.createCollider(floorCol, floorBody);
-    staticBodies.push(floorBody);
-
-    // Static wall colliders merged along rows for lightweight broadphase performance
-    const halfH = bld.WALL_H * 0.5;
-    const halfCell = bld.CELL * 0.5;
-    for (let r = 0; r < rows; r++) {
-      let c = 0;
-      while (c < cols) {
-        if (bld.grid[r][c] !== bld.WALL) { c++; continue; }
-        let end = c;
-        while (end + 1 < cols && bld.grid[r][end + 1] === bld.WALL) end++;
-        const len = end - c + 1;
-        const p0 = bld.cellToWorld(r, c);
-        const p1 = bld.cellToWorld(r, end);
-        const cx = (p0.x + p1.x) * 0.5;
-        const cz = (p0.z + p1.z) * 0.5;
-        const wb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, halfH, cz));
-        const wc = RAPIER.ColliderDesc.cuboid(len * halfCell, halfH, halfCell)
-          .setCollisionGroups(ENV_GROUP)
-          .setFriction(0.75)
-          .setRestitution(0.1);
-        world.createCollider(wc, wb);
-        staticBodies.push(wb);
-        c = end + 1;
-      }
-    }
   }
 
   function disposeRagdoll(rag) {
     if (!rag) return;
-    if (world) {
-      for (const j of rag.joints) {
-        try { world.removeImpulseJoint(j, true); } catch (_) {}
-      }
-      for (const entry of rag.parts) {
-        try { world.removeRigidBody(entry.body); } catch (_) {}
-      }
+    if (rag.group) {
+      rag.group.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      if (rag.group.parent) rag.group.parent.remove(rag.group);
     }
-    if (rag.group && rag.group.parent) rag.group.parent.remove(rag.group);
-    for (const entry of rag.parts) {
-      if (entry.mesh) {
-        if (entry.mesh.geometry) entry.mesh.geometry.dispose();
-        if (entry.mesh.material) entry.mesh.material.dispose();
-      }
-    }
-    rag.joints.length = 0;
     rag.parts.length = 0;
+    rag.constraints.length = 0;
   }
 
   function clearAll() {
@@ -203,10 +269,10 @@ function createRagdollSystem() {
     let best = rag.byKey.torso || rag.parts[0];
     let bestD2 = Infinity;
     for (const part of rag.parts) {
-      const tr = part.body.translation();
-      const dx = tr.x - hitPoint.x;
-      const dy = tr.y - hitPoint.y;
-      const dz = tr.z - hitPoint.z;
+      const p = part.pos;
+      const dx = p.x - hitPoint.x;
+      const dy = p.y - hitPoint.y;
+      const dz = p.z - hitPoint.z;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < bestD2) {
         bestD2 = d2;
@@ -216,46 +282,10 @@ function createRagdollSystem() {
     return best;
   }
 
-  /**
-   * Convert Rapier body world transforms into each THREE.Bone's parent local space
-   * and update the SkinnedMesh skeleton.
-   */
-  function syncSkinnedBones(rag, skinnedMesh) {
-    const T = getTHREE();
-    if (!T || !skinnedMesh || !skinnedMesh.skeleton) return;
-    const worldPos = new T.Vector3();
-    const worldQuat = new T.Quaternion();
-    const parentWorldQuat = new T.Quaternion();
-    const bones = skinnedMesh.skeleton.bones || [];
-
-    for (const bone of bones) {
-      const binding = rag.boneBindings.get(bone);
-      if (!binding) continue;
-      const tr = binding.body.translation();
-      const rot = binding.body.rotation();
-      worldPos.set(tr.x, tr.y, tr.z);
-      worldQuat.set(rot.x, rot.y, rot.z, rot.w);
-
-      if (bone.parent) {
-        bone.parent.updateWorldMatrix(true, false);
-        bone.parent.worldToLocal(worldPos);
-        bone.parent.getWorldQuaternion(parentWorldQuat);
-        worldQuat.premultiply(parentWorldQuat.invert());
-      }
-      bone.position.copy(worldPos);
-      bone.quaternion.copy(worldQuat);
-    }
-    skinnedMesh.skeleton.update();
-  }
-
   function spawnFromEnemy(enemy, opts = {}) {
     const T = getTHREE();
     if (!T || !enemy) return null;
-    if (!ready || !world) {
-      init();
-      return null;
-    }
-
+    ensureTemps(T);
     const parentGroup = opts.parentGroup || currentSceneGroup || (enemy.root && enemy.root.parent);
     if (!parentGroup) return null;
     currentSceneGroup = parentGroup;
@@ -266,52 +296,36 @@ function createRagdollSystem() {
       enemy.mixer = null;
     }
     if (enemy.kinematicController) enemy.kinematicController = null;
-    if (enemy.capsuleCollider) enemy.capsuleCollider.setEnabled(false);
+    if (enemy.capsuleCollider && enemy.capsuleCollider.setEnabled) enemy.capsuleCollider.setEnabled(false);
 
-    const linVel = {
-      x: Number.isFinite(enemy.vx) ? enemy.vx : 0,
-      y: Number.isFinite(enemy.vy) ? enemy.vy : 0,
-      z: Number.isFinite(enemy.vz) ? enemy.vz : 0
-    };
+    const baseX = Number.isFinite(enemy.x) ? enemy.x : 0;
+    const baseY = Number.isFinite(enemy.y) ? enemy.y : 0;
+    const baseZ = Number.isFinite(enemy.z) ? enemy.z : 0;
+    const vx0 = Number.isFinite(enemy.vx) ? enemy.vx : 0;
+    const vy0 = Number.isFinite(enemy.vy) ? enemy.vy : 0;
+    const vz0 = Number.isFinite(enemy.vz) ? enemy.vz : 0;
+    const yaw = enemy.yaw || 0;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
 
     // Enforce FIFO pool cap (MAX_RAGDOLLS = 8)
     while (pool.length >= MAX_RAGDOLLS) {
       disposeRagdoll(pool.shift());
     }
 
-    const cosY = Math.cos(enemy.yaw || 0);
-    const sinY = Math.sin(enemy.yaw || 0);
     const ragGroup = new T.Group();
     ragGroup.name = `ragdoll-${performance.now().toFixed(0)}`;
     parentGroup.add(ragGroup);
 
     const parts = [];
     const byKey = Object.create(null);
-    const bodyRot = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), enemy.yaw || 0);
-
-    // 2. Spawn 11 dynamic rigid bodies + capsule colliders with self-collision disabled via bitmask
     for (const seg of SEGMENTS) {
       const lx = seg.localPos[0];
       const ly = seg.localPos[1];
       const lz = seg.localPos[2];
-      const wx = enemy.x + lx * cosY + lz * sinY;
-      const wy = ly;
-      const wz = enemy.z - lx * sinY + lz * cosY;
-
-      const rbDesc = RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(wx, wy, wz)
-        .setRotation({ x: bodyRot.x, y: bodyRot.y, z: bodyRot.z, w: bodyRot.w })
-        .setLinvel(linVel.x, linVel.y, linVel.z)
-        .setLinearDamping(0.45)
-        .setAngularDamping(0.75);
-
-      const body = world.createRigidBody(rbDesc);
-      const colDesc = RAPIER.ColliderDesc.capsule(seg.halfH, seg.radius)
-        .setCollisionGroups(RAGDOLL_GROUP)
-        .setFriction(0.78)
-        .setRestitution(0.08)
-        .setMass(seg.mass);
-      world.createCollider(colDesc, body);
+      const wx = baseX + lx * cosY + lz * sinY;
+      const wy = baseY + ly;
+      const wz = baseZ - lx * sinY + lz * cosY;
 
       // Visual capsule mesh matching tactical operator gear (reuses CapsuleGeometry when available)
       const geo = T.CapsuleGeometry
@@ -328,7 +342,6 @@ function createRagdollSystem() {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.position.set(wx, wy, wz);
-      mesh.quaternion.copy(bodyRot);
 
       // Add subtle visor/NVG stripe on head so downed operator reads cleanly
       if (seg.key === 'head') {
@@ -341,79 +354,59 @@ function createRagdollSystem() {
       }
       ragGroup.add(mesh);
 
-      const entry = { key: seg.key, body, mesh, mat, minY: Math.max(0.06, seg.radius * 0.92) };
+      const entry = {
+        key: seg.key,
+        mesh,
+        mat,
+        radius: seg.radius,
+        invMass: 1 / seg.mass,
+        minY: Math.max(0.06, seg.radius * 0.92),
+        pos: { x: wx, y: wy, z: wz },
+        prev: { x: wx - vx0 * FIXED_DT, y: wy - vy0 * FIXED_DT, z: wz - vz0 * FIXED_DT }
+      };
       parts.push(entry);
       byKey[seg.key] = entry;
     }
 
-    // 3. Connect limbs via spherical (hips/shoulders/neck/spine) and limited revolute (elbows/knees) joints
-    const joints = [];
-    for (const jDef of JOINTS) {
-      const partA = byKey[jDef.a];
-      const partB = byKey[jDef.b];
-      if (!partA || !partB) continue;
-      const aA = { x: jDef.anchorA[0], y: jDef.anchorA[1], z: jDef.anchorA[2] };
-      const aB = { x: jDef.anchorB[0], y: jDef.anchorB[1], z: jDef.anchorB[2] };
-      let jd;
-      if (jDef.type === 'revolute') {
-        jd = RAPIER.JointData.revolute(aA, aB, { x: jDef.axis[0], y: jDef.axis[1], z: jDef.axis[2] });
-        jd.limitsEnabled = true;
-        jd.limits = jDef.limits.slice();
-      } else {
-        jd = RAPIER.JointData.spherical(aA, aB);
-      }
-      joints.push(world.createImpulseJoint(jd, partA.body, partB.body, true));
-    }
-
-    // Prepare optional SkinnedMesh bone binding map if enemy owns a skinned mesh
-    let skinnedMesh = null;
-    const boneBindings = new Map();
-    if (enemy.root) {
-      enemy.root.traverse((obj) => {
-        if (!skinnedMesh && obj.isSkinnedMesh && obj.skeleton && obj.skeleton.bones) {
-          skinnedMesh = obj;
-        }
-      });
-      if (skinnedMesh) {
-        for (const bone of skinnedMesh.skeleton.bones) {
-          for (const [segKey, rx] of Object.entries(BONE_NAME_MAP)) {
-            if (rx.test(bone.name || '') && byKey[segKey]) {
-              boneBindings.set(bone, byKey[segKey]);
-              break;
-            }
-          }
-        }
-      }
-      // Always hand visual ownership cleanly to the 11-capsule Rapier corpse so killed soldiers collapse cleanly onto the floor
-      enemy.root.visible = false;
-      boneBindings.clear();
-    }
+    // Distance constraints: one per skeleton joint + torso/limb braces
+    const constraints = [];
+    const addConstraint = (a, b, stiff) => {
+      const pa = byKey[a];
+      const pb = byKey[b];
+      if (!pa || !pb) return;
+      const la = SEG_LOCAL[a];
+      const lb = SEG_LOCAL[b];
+      const rest = Math.hypot(lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]);
+      constraints.push({ a: pa, b: pb, rest, stiff });
+    };
+    for (const j of JOINTS) addConstraint(j.a, j.b, 1.0);
+    for (const b of EXTRA_CONSTRAINTS) addConstraint(b.a, b.b, b.stiff);
 
     const rag = {
       group: ragGroup,
       parts,
       byKey,
-      joints,
-      skinnedMesh: boneBindings.size > 0 ? skinnedMesh : null,
-      boneBindings,
+      constraints,
       onGroundImpact: typeof opts.onGroundImpact === 'function' ? opts.onGroundImpact : null,
       groundSplashed: false,
-      age: 0
+      age: 0,
+      sinY,
+      cosY
     };
+    for (const part of parts) orientPart(rag, part);
     pool.push(rag);
     enemy.ragdollActive = true;
+    if (enemy.root) enemy.root.visible = false;
 
-    // 4. Apply directional bullet knockback impulse at exact raycast hit point on the struck limb collider
+    // 2. Apply directional bullet knockback to the struck limb (Verlet velocity = pos - prev)
     if (opts.hitDir) {
+      const hd = opts.hitDir;
       const targetPart = selectTargetSegment(rag, opts.hitPoint, opts.isHead);
       const force = Number.isFinite(opts.knockback) ? opts.knockback : 11.5;
-      const imp = {
-        x: opts.hitDir.x * force,
-        y: Math.max(opts.hitDir.y * force, 0.35 * force * 0.25),
-        z: opts.hitDir.z * force
-      };
-      const pt = opts.hitPoint || targetPart.body.translation();
-      targetPart.body.applyImpulseAtPoint(imp, { x: pt.x, y: pt.y, z: pt.z }, true);
+      const k = force * 2.2 * targetPart.invMass * FIXED_DT;
+      targetPart.prev.x -= hd.x * k;
+      targetPart.prev.y -= Math.max(hd.y, 0.085) * k * 1.25;
+      targetPart.prev.z -= hd.z * k;
       if (targetPart.mat) {
         targetPart.mat.color.setHex(0x165e24);
         targetPart.mat.emissive.setHex(0x06290d);
@@ -424,13 +417,13 @@ function createRagdollSystem() {
   }
 
   function update(dt) {
-    if (!ready || !world || pool.length === 0) return;
+    if (pool.length === 0) return;
     accumulator = Math.min(0.1, accumulator + Math.max(0, dt));
-    let stepped = false;
+    let steps = 0;
     while (accumulator >= FIXED_DT) {
-      world.step();
+      for (let i = 0; i < pool.length; i++) stepRagdoll(pool[i], currentBld, FIXED_DT);
       accumulator -= FIXED_DT;
-      stepped = true;
+      steps++;
     }
 
     for (let i = pool.length - 1; i >= 0; i--) {
@@ -442,27 +435,21 @@ function createRagdollSystem() {
         continue;
       }
 
-      if (stepped) {
+      if (steps > 0) {
         for (const part of rag.parts) {
-          let tr = part.body.translation();
-          const rot = part.body.rotation();
-          if (tr.y < part.minY) {
-            const v = part.body.linvel();
-            part.body.setTranslation({ x: tr.x, y: part.minY, z: tr.z }, true);
-            part.body.setLinvel({ x: v.x * 0.72, y: Math.max(0, v.y * 0.05), z: v.z * 0.72 }, true);
-            tr = { x: tr.x, y: part.minY, z: tr.z };
-          }
-          if (rag.onGroundImpact && !rag.groundSplashed && (part.key === 'torso' || part.key === 'pelvis') && tr.y <= 0.48) {
-            rag.groundSplashed = true;
-            rag.onGroundImpact(tr.x, tr.z);
-          }
-          part.mesh.position.set(tr.x, tr.y, tr.z);
-          part.mesh.quaternion.set(rot.x, rot.y, rot.z, rot.w);
+          part.mesh.position.set(part.pos.x, part.pos.y, part.pos.z);
+          orientPart(rag, part);
         }
-        if (rag.skinnedMesh) syncSkinnedBones(rag, rag.skinnedMesh);
+        if (rag.onGroundImpact && !rag.groundSplashed) {
+          const torso = rag.byKey.torso || rag.byKey.pelvis;
+          if (torso && torso.pos.y <= 0.48) {
+            rag.groundSplashed = true;
+            rag.onGroundImpact(torso.pos.x, torso.pos.z);
+          }
+        }
       }
 
-      // Smooth fade-out during the final 0.8s before pool disposal
+      // Smooth fade-out during the final 1.1s before pool disposal
       if (rag.age > LIFETIME_SEC - FADE_SEC) {
         const alpha = Math.max(0, (LIFETIME_SEC - rag.age) / FADE_SEC);
         for (const part of rag.parts) part.mat.opacity = alpha;
@@ -474,9 +461,13 @@ function createRagdollSystem() {
     currentSceneGroup = group;
   }
 
+  function syncSkinnedBones() {
+    // Capsule rig replaces the skinned body at spawn; kept as a no-op for API compatibility
+  }
+
   return {
     init,
-    isReady: () => ready,
+    isReady: () => true,
     rebuildEnvironment,
     setSceneGroup,
     spawnFromEnemy,
@@ -492,7 +483,5 @@ function createRagdollSystem() {
 }
 
 const ragdollSystem = createRagdollSystem();
-// app.js calls window.RagdollSystem.init() once the visitor is inside the building
-// (idle preload) or on the first ragdoll request.
 window.RagdollSystem = ragdollSystem;
 export default ragdollSystem;

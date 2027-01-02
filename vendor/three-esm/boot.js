@@ -31,14 +31,14 @@ window.BlacksiteBoot = (async () => {
   emit(40, 'Engine ready · loading game modules');
   await loadScript('glb.js?v=4');
   emit(46, 'Loading materials');
-  await loadScript('audio.js?v=9');
+  await loadScript('audio.js?v=10');
   if (!window.Dungeon) await loadScript('dungeon.js?v=9');
   emit(56, 'Pouring concrete floors');
-  await loadScript('world.js?v=32');
+  await loadScript('world.js?v=33');
   emit(74, 'Furnishing rooms');
-  await loadScript('ragdoll.js?v=4', true);
+  await loadScript('ragdoll.js?v=5', true);
   emit(80, 'Building the floorplan');
-  await loadScript('app.js?v=42');
+  await loadScript('app.js?v=43');
   emit(100, 'Opening the doors');
   return window.BlacksiteGame || null;
 })();

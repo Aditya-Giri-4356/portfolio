@@ -3220,13 +3220,13 @@
       }
     }
 
-    // Ensure Rapier static wall/floor colliders sync cleanly even if WASM initializes after buildNewSector
-    if (window.RagdollSystem && state.bld && !state._ragEnvSynced && window.RagdollSystem.isReady()) {
+    // Keep the local ragdoll solver pointed at the active floorplan (zero downloads)
+    if (window.RagdollSystem && state.bld && !state._ragEnvSynced) {
       window.RagdollSystem.setSceneGroup(fxGroup);
       window.RagdollSystem.rebuildEnvironment(state.bld);
       state._ragEnvSynced = true;
     }
-    // Update Rapier articulated enemy ragdolls (fixed timestep + 8-body FIFO pool + 6s TTL)
+    // Update articulated enemy ragdolls (fixed timestep + 8-body FIFO pool + 12s TTL)
     if (window.RagdollSystem) window.RagdollSystem.update(dt);
 
     // Update brass shell casings & concrete dust puffs
@@ -4029,19 +4029,6 @@
     wakeLoop();
   }
 
-  function warmDeferredAssets() {
-    if (state.deferredWarmed) return;
-    state.deferredWarmed = true;
-    // Secondary assets load on idle timers after the player is already walking around:
-    // field recordings (~1.2 MB) and the Rapier physics wasm (~4.3 MB).
-    if (Sound.warmSamples) Sound.warmSamples(1400);
-    setTimeout(() => {
-      if (window.RagdollSystem && window.RagdollSystem.init) {
-        Promise.resolve(window.RagdollSystem.init()).catch(() => {});
-      }
-    }, 2400);
-  }
-
   function enterBuilding() {
     Sound.unlock();
     Sound.setHum(1);
@@ -4055,7 +4042,6 @@
       // Always play the full Chapter 1 Handler + Kestrel analog radio intro on fresh building entry
       showSubtitleQueue(CHAPTERS[0].lines, true);
     }
-    warmDeferredAssets();
     requestLockSafe();
     wakeLoop();
   }

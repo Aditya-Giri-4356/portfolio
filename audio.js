@@ -10,7 +10,6 @@
   let noiseBuf = null;
   let enabled = true;
   let radioMuted = false;
-  let samplesLoading = false;
   let sfxBus = null;
   const sfxBuffers = Object.create(null);
   const fieldBuffers = Object.create(null);
@@ -21,7 +20,6 @@
   let flickerLoop = null;
   let humLoop = null;
   let humTarget = 0;
-  let humRetry = 0;
 
   const SFX_FILES = {
     carbine: 'assets/audio/sfx/carbine.mp3?v=2',
@@ -82,47 +80,80 @@
     return sfxBus;
   }
 
-  const rawBuffers = Object.create(null);
-  let prefetchStarted = false;
+  // ---------------------------------------------------------------------
+  // On-demand recordings: each clip is fetched + decoded only the first
+  // time that sound is actually triggered, one decode at a time. Nothing
+  // is bulk-downloaded during boot or while the player is moving around,
+  // and every call site keeps its procedural synth fallback for the first
+  // trigger (the real recording plays on the next one).
+  // ---------------------------------------------------------------------
+  const SAMPLE_MAPS = { sfx: SFX_FILES, fld: FIELD_FILES, vox: VOICE_FILES };
+  const SAMPLE_BUFS = { sfx: sfxBuffers, fld: fieldBuffers, vox: voiceBuffers };
+  const samplePending = Object.create(null);
+  const decodeQueue = [];
+  let decodesActive = 0;
 
-  function prefetchRawAudio() {
-    if (prefetchStarted) return;
-    prefetchStarted = true;
-    const fetchOne = (url, key) => {
-      fetch(url)
-        .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .then((buf) => { if (buf) rawBuffers[key] = buf; })
-        .catch(() => {});
-    };
-    for (const [k, url] of Object.entries(SFX_FILES)) fetchOne(url, `sfx:${k}`);
-    for (const [k, url] of Object.entries(FIELD_FILES)) fetchOne(url, `fld:${k}`);
-    for (const [k, url] of Object.entries(VOICE_FILES)) fetchOne(url, `vox:${k}`);
+  function pumpDecodeQueue() {
+    while (decodesActive < 1 && decodeQueue.length) {
+      const job = decodeQueue.shift();
+      decodesActive++;
+      job();
+    }
   }
-  // Field recordings (~1.2 MB across ~40 files) are prefetched on an idle timer once
-  // the visitor is inside the building — never during the landing page or game boot.
-
-  function preloadAudioSamples(c) {
-    if (samplesLoading || !c) return;
-    samplesLoading = true;
-    prefetchRawAudio();
-    const decodeOne = (url, target, key, rawKey) => {
-      const srcPromise = rawBuffers[rawKey]
-        ? Promise.resolve(rawBuffers[rawKey].slice(0))
-        : fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null));
-      srcPromise
-        .then((buf) => (buf ? c.decodeAudioData(buf) : null))
-        .then((decoded) => { if (decoded) target[key] = decoded; })
-        .catch(() => {});
-    };
-    for (const [k, url] of Object.entries(SFX_FILES)) decodeOne(url, sfxBuffers, k, `sfx:${k}`);
-    for (const [k, url] of Object.entries(FIELD_FILES)) decodeOne(url, fieldBuffers, k, `fld:${k}`);
-    for (const [k, url] of Object.entries(VOICE_FILES)) decodeOne(url, voiceBuffers, k, `vox:${k}`);
+  function decodeLimited(c, buf) {
+    return new Promise((resolve) => {
+      decodeQueue.push(() => {
+        const done = (out) => {
+          decodesActive--;
+          pumpDecodeQueue();
+          resolve(out);
+        };
+        try {
+          const p = c.decodeAudioData(buf);
+          if (p && typeof p.then === 'function') p.then(done, () => done(null));
+          else done(null);
+        } catch (_) {
+          done(null);
+        }
+      });
+      pumpDecodeQueue();
+    });
+  }
+  function ensureSample(kind, key, c) {
+    const target = SAMPLE_BUFS[kind];
+    if (!target) return Promise.resolve(null);
+    if (target[key]) return Promise.resolve(target[key]);
+    const url = SAMPLE_MAPS[kind] && SAMPLE_MAPS[kind][key];
+    if (!url || !enabled) return Promise.resolve(null);
+    const pk = kind + ':' + key;
+    if (samplePending[pk]) return samplePending[pk];
+    const audioCtx = c || ctx || ensureCtx();
+    if (!audioCtx) return Promise.resolve(null);
+    samplePending[pk] = fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((buf) => (buf ? decodeLimited(audioCtx, buf) : null))
+      .then((decoded) => {
+        delete samplePending[pk];
+        if (decoded) {
+          target[key] = decoded;
+          if (kind === 'fld' && key === 'hum_loop' && humTarget > 0 && enabled) Sound.setHum(humTarget);
+        }
+        return decoded;
+      })
+      .catch(() => {
+        delete samplePending[pk];
+        return null;
+      });
+    return samplePending[pk];
   }
 
   // Decoded CC0 one-shot; returns true when the recording was started (false → caller falls back to synth)
   function playField(c, key, opts = {}) {
     const buf = fieldBuffers[key];
-    if (!buf) return false;
+    if (!buf) {
+      ensureSample('fld', key, c);
+      return false;
+    }
     const t = (opts.when !== undefined ? opts.when : c.currentTime);
     const src = c.createBufferSource();
     src.buffer = buf;
@@ -165,15 +196,6 @@
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
-  let warmTimer = 0;
-  function startSamplePrefetch() {
-    warmTimer = 0;
-    if (!enabled) return;
-    prefetchStarted = true;
-    if (ctx) preloadAudioSamples(ctx);
-    else prefetchRawAudio();
-  }
-
   function gainAt(c, val, t, endT, exp = true) {
     const g = c.createGain();
     g.gain.setValueAtTime(Math.max(0.0001, val), t);
@@ -194,8 +216,6 @@
       } catch (_) {}
       if (enabled) {
         ensureCtx();
-        if (!prefetchStarted) Sound.warmSamples(300);
-        else if (ctx && !samplesLoading) preloadAudioSamples(ctx);
         if (humTarget > 0) Sound.setHum(humTarget);
       } else {
         Sound.stopFlicker();
@@ -209,18 +229,13 @@
     unlock() {
       ensureCtx();
     },
-    // Called once the player is inside the building so audio downloads never slow the boot.
-    warmSamples(delayMs = 900) {
-      if (warmTimer) return;
-      warmTimer = setTimeout(startSamplePrefetch, Math.max(0, delayMs));
-    },
-
     shoot(profile = 'carbine') {
       const c = ensureCtx();
       if (!c) return;
       const t = c.currentTime;
 
       // Prefer real CC0 firearm recording when decoded, layered with crisp mechanical action
+      if (!sfxBuffers[profile]) ensureSample('sfx', profile, c);
       const sfxKey = sfxBuffers[profile] ? profile : 'carbine';
       const sample = sfxBuffers[sfxKey];
       if (sample) {
@@ -364,6 +379,7 @@
       if (att < 0.06) return;
       const t = c.currentTime;
 
+      if (!sfxBuffers.enemy_shot) ensureSample('sfx', 'enemy_shot', c);
       const sample = sfxBuffers.enemy_shot || sfxBuffers.carbine;
       if (sample) {
         const src = c.createBufferSource();
@@ -683,9 +699,11 @@
           n.stop(t + off + 0.05);
         }
       }
-      if (fieldBuffers.light_buzz_loop && !flickerLoop) {
+      const buzzBuf = fieldBuffers.light_buzz_loop;
+      if (!buzzBuf) ensureSample('fld', 'light_buzz_loop', c);
+      if (buzzBuf && !flickerLoop) {
         const src = c.createBufferSource();
-        src.buffer = fieldBuffers.light_buzz_loop;
+        src.buffer = buzzBuf;
         src.loop = true;
         const g = c.createGain();
         g.gain.setValueAtTime(0.0001, t);
@@ -706,16 +724,10 @@
       if (!c) return;
       const buf = fieldBuffers.hum_loop;
       if (!buf) {
-        // Buffer may still be decoding right after the first user gesture
-        if (lv > 0 && !humRetry) {
-          humRetry = setTimeout(() => {
-            humRetry = 0;
-            if (humTarget > 0 && enabled) Sound.setHum(humTarget);
-          }, 220);
-        }
+        // Fetched on demand (only 48 KB); ensureSample re-enters setHum once decoded
+        if (lv > 0) ensureSample('fld', 'hum_loop', c);
         return;
       }
-      if (humRetry) { clearTimeout(humRetry); humRetry = 0; }
       const t = c.currentTime;
       if (!humLoop) {
         const src = c.createBufferSource();
@@ -950,7 +962,8 @@
       if (!opts.force && voiceCooldowns[id] && nowMs - voiceCooldowns[id] < cooldownMs) return false;
       const buf = voiceBuffers[id];
       if (!buf) {
-        // Retry gracefully while pre-fetched MP3 buffers finish decoding on first click
+        // Fetch + decode this single line on first cue, retrying briefly while it loads
+        ensureSample('vox', id, c);
         const retries = opts._retries !== undefined ? opts._retries : 10;
         if (retries > 0) {
           setTimeout(() => Sound.voice(id, { ...opts, _retries: retries - 1, _gen: myGen }), 250);

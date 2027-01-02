@@ -446,7 +446,7 @@
     bootPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.type = 'module';
-      s.src = 'vendor/three-esm/boot.js?v=4';
+      s.src = 'vendor/three-esm/boot.js?v=5';
       launchScript = s;
       s.onload = () => {
         Promise.resolve(window.BlacksiteBoot).then((api) => {
@@ -545,6 +545,15 @@
     });
     els.launchBtn.addEventListener('pointerleave', () => clearTimeout(hoverTimer));
     els.launchBtn.addEventListener('focus', warmOnIntent);
+  }
+
+  // Cache static assets for near-instant repeat visits (GitHub Pages ships only max-age=600)
+  if ('serviceWorker' in navigator) {
+    const registerSw = () => {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+    };
+    if (document.readyState === 'complete') registerSw();
+    else window.addEventListener('load', registerSw, { once: true });
   }
 
   renderLanding();
